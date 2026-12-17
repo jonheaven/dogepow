@@ -1,0 +1,14 @@
+# regtest node data (holds the node's rpcpassword) and test output
+regtest/data/
+regtest/run/
+# pool logs, solutions and local secrets
+pool-logs/
+pool/logs/
+pool/known_hosts
+solutions.jsonl
+*.key
+# backups and caches
+*.bak*
+*.old*
+__pycache__/
+*.pyc
