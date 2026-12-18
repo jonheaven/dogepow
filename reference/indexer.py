@@ -14,7 +14,7 @@ MAINNET_LAUNCH = 6504856  # SPEC §2 LAUNCH_HEIGHT, set 2026-12-17
 
 PARAMS = {
     #            epoch  per_block  max_per_block  start_target            max_target      reward (base units)  halving
-    "mainnet": dict(epoch=240, per_block=1, max_per_block=20, start_target=d.DIFF1_TARGET // 100_000, max_target=d.DIFF1_TARGET, reward=1_000 * 10**8, halving=210_000, anchor_window=1440),
+    "mainnet": dict(epoch=240, per_block=1, max_per_block=20, start_target=d.DIFF1_TARGET // 100_000, max_target=d.DIFF1_TARGET, reward=1_000 * 10**8, halving=210_000, anchor_window=10_080),
     "regtest": dict(epoch=20, per_block=1, max_per_block=20, start_target=1 << 236, max_target=(1 << 252) - 1, reward=1_000 * 10**8, halving=50, anchor_window=30),
 }
 TIME_WINDOW = 7200

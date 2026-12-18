@@ -28,7 +28,7 @@ WORK and never spends a coin carrying it as plain DOGE.
 - **A solution** is a header whose double SHA-256 is at or below the target. It is claimed with an
   OP_RETURN message (`DPW` 0x01) in a Dogecoin transaction whose payout output pays the committed
   address. A valid claim mints 1,000 WORK there; the reward halves every 210,000 claims.
-- **Claim from your own wallet, within about a day.** A claim must confirm within 1,440 blocks of its
+- **Claim from your own wallet, within about 7 days.** A claim must confirm within 10,080 blocks of its
   anchor, and the miner's own wallet pays its network fee. On the public pool, solutions are claimed
   on [DPAYMARKET](https://doginals.store/dogepow) from the wallet whose address mined them. A claim's
   work must meet the harder of its anchor's difficulty and the difficulty when it is claimed.
@@ -50,7 +50,7 @@ Pools can run DogePoW alongside what they already do; the code here is MIT-licen
   WORK to its miners with transfer messages (one transaction can pay many outputs). A pool that
   works like this bridge puts each miner's address in their own jobs, so every solution pays the
   miner directly.
-- **Claims are time-limited.** A claim must be mined within 1,440 blocks (about a day) of its anchor,
+- **Claims are time-limited.** A claim must be mined within 10,080 blocks (about 7 days) of its anchor,
   and only 20 claims count per block, so spread claims over blocks. Each claim is a normal Dogecoin
   transaction (the OP_RETURN, the payout output, e.g. 0.01 DOGE, which Dogecoin Core relays, and the
   fee); anyone can pay for it, since only the committed address can receive the reward.

@@ -15,7 +15,7 @@ miner ──► pool.doginals.store:3334 ──► relay VPS ══ SSH reverse 
   (Cloudflare Spectrum's arbitrary-TCP mode is an Enterprise feature). The DNS records are therefore
   **DNS only** (grey cloud) and point at the relay, not at the node.
 - **The pool spends nothing.** It records every solution in `solutions.jsonl`, and each miner claims
-  their own from their wallet on DPAYMARKET (`doginals.store/dogepow`) within about a day (1,440
+  their own from their wallet on DPAYMARKET (`doginals.store/dogepow`) within about 7 days (10,080
   blocks), paying the network fee themselves. The node's wallet is not used. Before the launch block
   it hands out no work.
 

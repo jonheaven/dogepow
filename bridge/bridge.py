@@ -7,7 +7,7 @@ protocol target is a solution, written with its ready-made claim output to solut
 
 On mainnet the bridge follows the launch (block 6,504,856) and hands out no work before it: nothing
 found earlier can be claimed. It records every solution, and the miner claims it from their own
-wallet within ANCHOR_WINDOW blocks (about a day; DPAYMARKET reads the file and builds the claim).
+wallet within ANCHOR_WINDOW blocks (about 7 days; DPAYMARKET reads the file and builds the claim).
 With --broadcast it instead sends each claim from the node's own wallet (createrawtransaction / fundrawtransaction / signrawtransaction), checking
 the funded transaction still has the claim at output 0 and the payout at output 1. On mainnet that
 spends real DOGE (0.01 to the payout plus the network fee), so it also needs --spend-real-doge, and a

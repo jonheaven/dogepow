@@ -18,7 +18,7 @@ Design goals:
   (Bitaxe): it accepts arbitrary coinbase bytes and an arbitrary prevhash, and rolls the BIP320 version bits.
 - **Solutions can't be stolen.** The payout script is hashed into the work. Copying a claim from the
   mempool only pays the original miner.
-- **No precomputation.** Every solution names a recent Dogecoin block (the anchor) and expires about a day later.
+- **No precomputation.** Every solution names a recent Dogecoin block (the anchor) and expires about a week later.
 - **Mistakes don't burn tokens.** A malformed message is ignored, and its tokens go to the default output (§6).
 - **Everything is deterministic.** Difficulty, rewards and balances follow from the chain alone.
 
@@ -27,7 +27,7 @@ Design goals:
 | Name | Value | Meaning |
 |---|---|---|
 | `LAUNCH_HEIGHT` | 6,504,856 (mainnet, set 2026-12-17) | First block that may be an anchor |
-| `ANCHOR_WINDOW` | 1,440 blocks | A claim must confirm within 1,440 blocks (about a day) of its anchor, so miners can claim from their own wallets when they like (regtest: 30) |
+| `ANCHOR_WINDOW` | 10,080 blocks | A claim must confirm within 10,080 blocks (about 7 days) of its anchor, so miners can claim from their own wallets when they like (regtest: 30) |
 | `TIME_WINDOW` | 7200 s | Header time must be in `[anchor_time, anchor_time + 7200]` |
 | `EPOCH` | 240 blocks | Difficulty period (~4 hours) |
 | `TARGET_PER_BLOCK` | 1 | Claims per block the difficulty aims for |
