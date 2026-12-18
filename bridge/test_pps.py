@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import struct
 import sys
 import tempfile
 import unittest
@@ -219,68 +220,227 @@ class TestPps(unittest.TestCase):
         self.assertEqual(queued[0]["work_hash"], wh)
         self.assertEqual(queued[0]["payload"]["address"], eng.wallet.address)
 
-    def test_withdrawal_threshold_rollback_and_success(self):
+    @staticmethod
+    def _miner_sign_psbt(psbt_hex: str, miner_wallet: pps.PpsWallet, inputs_to_sign: list[dict], sighash_byte: int = 1) -> str:
+        """Simulate a Dogecoin browser wallet signing specific input indices of a BIP-174 PSBT."""
+        raw = bytes.fromhex(psbt_hex)
+        unsigned_tx, _ = pps.parse_psbt(raw)
+        # Parse inputs and outputs from unsigned_tx
+        pos = 4
+        n_in, pos = pps._read_compact_size(unsigned_tx, pos)
+        tx_ins = []
+        for _ in range(n_in):
+            txid = unsigned_tx[pos : pos + 32][::-1].hex()
+            vout = struct.unpack_from("<I", unsigned_tx, pos + 32)[0]
+            pos += 36
+            slen, pos = pps._read_compact_size(unsigned_tx, pos)
+            pos += slen + 4
+            tx_ins.append((txid, vout))
+        n_out, pos = pps._read_compact_size(unsigned_tx, pos)
+        tx_outs = []
+        for _ in range(n_out):
+            val = struct.unpack_from("<Q", unsigned_tx, pos)[0]
+            pos += 8
+            slen, pos = pps._read_compact_size(unsigned_tx, pos)
+            spk = unsigned_tx[pos : pos + slen]
+            pos += slen
+            tx_outs.append((val, spk))
+
+        miner_spk = miner_wallet.script_pubkey()
+        sign_indices = {int(x["index"]) for x in inputs_to_sign}
+        all_ins_spk = [(t, v, miner_spk if i in sign_indices else b"") for i, (t, v) in enumerate(tx_ins)]
+
+        # Rebuild PSBT with partial signatures on sign_indices
+        parts = [b"psbt\xff", pps._psbt_kv(b"\x00", unsigned_tx), b"\x00"]
+        for i in range(n_in):
+            if i in sign_indices:
+                sh = pps.legacy_sighash_all(all_ins_spk, tx_outs, i)
+                sig = pps.sign_ecdsa_der(miner_wallet._priv_int, sh) + bytes([sighash_byte])
+                parts.append(pps._psbt_kv(b"\x02" + miner_wallet.pubkey, sig))
+            parts.append(b"\x00")
+        parts.append(b"\x00" * n_out)
+        return b"".join(parts).hex()
+
+    def test_withdrawal_prepare_sign_finalize_and_rollback(self):
         broadcasted = []
+        miner_wallet = pps.PpsWallet(os.path.join(self.tmp.name, "miner_w.json"), "mainnet")
+        miner_addr = miner_wallet.address
+        dummy_prev_pool = pps.build_unsigned_tx([("00" * 32, 0)], [(0, b"\x6a"), (1_000_000, b"\x76\xa9\x14" + b"\x00" * 20 + b"\x88\xac")])
+        dummy_prev_miner = pps.build_unsigned_tx([("00" * 32, 0)], [(50_000_000, miner_wallet.script_pubkey())])
 
         class FakeTde:
             def __init__(self, mode):
                 self.mode = mode
             def get(self, path, timeout=8.0):
+                if miner_addr in path:
+                    if "utxos" in path:
+                        return [{"txid": "44" * 32, "vout": 0, "satoshis": 50_000_000}]
+                    return {"coins": [], "tokens": []}
+                # Pool wallet has ZERO plain DOGE! Only WORK token UTXO when funded.
                 if self.mode == "empty":
-                    return [] if "utxos" in path else {}
+                    return [] if "utxos" in path else {"coins": [], "tokens": []}
                 if "utxos" in path:
-                    return [{"txid": "11" * 32, "vout": 0, "satoshis": 50_000_000}]
+                    return []  # 0 plain DOGE in pool wallet!
                 return {
                     "coins": [{"outpoint": "22" * 32 + ":1", "amount": str(500 * 10**8), "coinValue": 1_000_000}],
-                    "tokens": [{"id": 7, "coins": [{"outpoint": "33" * 32 + ":1", "amount": str(10_000 * 10**4), "coinValue": 1_000_000}]}],
+                    "tokens": [],
                 }
 
         def fake_node(method, *params):
+            if method == "getrawtransaction":
+                return dummy_prev_miner.hex() if params[0] == "44" * 32 else dummy_prev_pool.hex()
             if method == "sendrawtransaction":
                 broadcasted.append(params[0])
                 return "ff" * 32
-            raise RuntimeError("unexpected rpc")
+            raise RuntimeError(f"unexpected rpc: {method}")
 
-        # Start with empty TDE (unfunded wallet)
         tde = FakeTde("empty")
         eng = self._make_engine(node_call=fake_node, tde_client=tde)
 
-        # Credit small balance below 1 WORK threshold (0.5 WORK)
+        # Below 1 WORK threshold -> ValueError
         eng.store.record_share(
-            work_hash="01" * 32, address=self.miner_addr, token_id=0, ticker="WORK", divisibility=8,
+            work_hash="01" * 32, address=miner_addr, token_id=0, ticker="WORK", divisibility=8,
             anchor_height=self.anchor_height, share_target=self.work_share_target,
             full_target=self.work_full_target, reward=100 * 10**8, credit=50_000_000,
             is_solution=False, source="browser",
         )
         with self.assertRaisesRegex(ValueError, "Minimum withdrawal"):
-            asyncio.run(eng.withdraw(self.miner_addr, 0))
+            asyncio.run(eng.prepare_withdraw(miner_addr, 0))
 
-        # Credit 15 WORK (above 1 WORK min payout) -> total 15.5 WORK
+        # Credit 15 WORK -> total 15.5 WORK
         eng.store.record_share(
-            work_hash="02" * 32, address=self.miner_addr, token_id=0, ticker="WORK", divisibility=8,
+            work_hash="02" * 32, address=miner_addr, token_id=0, ticker="WORK", divisibility=8,
             anchor_height=self.anchor_height, share_target=self.work_share_target,
             full_target=self.work_full_target, reward=100 * 10**8, credit=15 * 10**8,
             is_solution=False, source="browser",
         )
-        # Unfunded pool wallet -> fails cleanly & rolls back pending balance!
-        with self.assertRaisesRegex(RuntimeError, "waiting for claimed WORK"):
-            asyncio.run(eng.withdraw(self.miner_addr, 0))
-        info = eng.miner_info(self.miner_addr)
+        # Empty pool -> fails cleanly & rolls back pending balance
+        with self.assertRaises(RuntimeError):
+            asyncio.run(eng.prepare_withdraw(miner_addr, 0))
+        info = eng.miner_info(miner_addr)
         self.assertEqual(int(info["balances"][0]["pending"]), 15 * 10**8 + 50_000_000)
-        self.assertEqual(int(info["balances"][0]["paid"]), 0)
-        self.assertEqual(info["recentPayouts"][0]["status"], "failed")
 
-        # Now fund pool wallet in fake TDE -> succeeds!
+        # Fund pool with WORK only (0 plain DOGE!) -> prepare + miner sign + finalize succeeds!
         tde.mode = "funded"
-        out = asyncio.run(eng.withdraw(self.miner_addr, 0))
+        prep = asyncio.run(eng.prepare_withdraw(miner_addr, 0))
+        self.assertTrue(prep["ok"])
+        self.assertEqual(prep["inputsToSign"], [{"index": 1, "sighashType": 1}])
+        self.assertEqual(prep["poolGasKoinu"], pps.PPS_WITHDRAW_GAS_KOINU)
+
+        # Concurrent second withdraw must be rejected while reservation is active
+        with self.assertRaises(ValueError):
+            asyncio.run(eng.prepare_withdraw(miner_addr, 0))
+
+        # Miner signs only input 1 and finalizes
+        signed_psbt = self._miner_sign_psbt(prep["psbtHex"], miner_wallet, prep["inputsToSign"])
+        out = asyncio.run(eng.finalize_withdraw(prep["reservationId"], signed_psbt))
         self.assertTrue(out["ok"])
         self.assertEqual(out["txid"], "ff" * 32)
-        self.assertEqual(int(out["amount"]), 15 * 10**8 + 50_000_000)
         self.assertEqual(len(broadcasted), 1)
-        info2 = eng.miner_info(self.miner_addr)
+        info2 = eng.miner_info(miner_addr)
         self.assertEqual(int(info2["balances"][0]["pending"]), 0)
         self.assertEqual(int(info2["balances"][0]["paid"]), 15 * 10**8 + 50_000_000)
         self.assertEqual(info2["recentPayouts"][0]["status"], "sent")
+
+    def test_withdraw_tampering_and_reservation_lifecycle(self):
+        miner_wallet = pps.PpsWallet(os.path.join(self.tmp.name, "miner_t.json"), "mainnet")
+        other_wallet = pps.PpsWallet(os.path.join(self.tmp.name, "other_t.json"), "mainnet")
+        miner_addr = miner_wallet.address
+        dummy_prev = pps.build_unsigned_tx([("00" * 32, 0)], [(50_000_000, miner_wallet.script_pubkey())])
+
+        class FakeTde:
+            def get(self, path, timeout=8.0):
+                if miner_addr in path:
+                    return [{"txid": "44" * 32, "vout": 0, "satoshis": 50_000_000}] if "utxos" in path else {"coins": [], "tokens": []}
+                if "utxos" in path:
+                    return []
+                return {"coins": [{"outpoint": "22" * 32 + ":1", "amount": str(500 * 10**8), "coinValue": 1_000_000}], "tokens": []}
+
+        eng = self._make_engine(
+            node_call=lambda m, *a: dummy_prev.hex() if m == "getrawtransaction" else "ee" * 32,
+            tde_client=FakeTde(),
+        )
+        eng.store.record_share(
+            work_hash="09" * 32, address=miner_addr, token_id=0, ticker="WORK", divisibility=8,
+            anchor_height=self.anchor_height, share_target=self.work_share_target,
+            full_target=self.work_full_target, reward=100 * 10**8, credit=10 * 10**8,
+            is_solution=False, source="browser",
+        )
+        prep = asyncio.run(eng.prepare_withdraw(miner_addr, 0))
+
+        # 1. Tampered unsigned tx (miner drops pool gas output) -> MUST reject!
+        bad_unsigned = pps.build_unsigned_tx([("22" * 32, 1), ("44" * 32, 0)], [(1_000_000, miner_wallet.script_pubkey())])
+        bad_psbt = pps.build_psbt(bad_unsigned, [dummy_prev, dummy_prev]).hex()
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            asyncio.run(eng.finalize_withdraw(prep["reservationId"], bad_psbt))
+
+        # 2. Wrong sighash type (0x83 instead of SIGHASH_ALL 0x01) -> MUST reject!
+        bad_sh = self._miner_sign_psbt(prep["psbtHex"], miner_wallet, prep["inputsToSign"], sighash_byte=0x83)
+        with self.assertRaisesRegex(ValueError, "SIGHASH_ALL"):
+            asyncio.run(eng.finalize_withdraw(prep["reservationId"], bad_sh))
+
+        # 3. Signed by wrong key -> MUST reject!
+        wrong_key = self._miner_sign_psbt(prep["psbtHex"], other_wallet, prep["inputsToSign"])
+        with self.assertRaisesRegex(ValueError, "Missing signature"):
+            asyncio.run(eng.finalize_withdraw(prep["reservationId"], wrong_key))
+
+        # 4. Cancel releases reservation and restores pending balance immediately
+        c = asyncio.run(eng.cancel_withdraw(prep["reservationId"], miner_addr))
+        self.assertTrue(c["cancelled"])
+        self.assertEqual(int(eng.miner_info(miner_addr)["balances"][0]["pending"]), 10 * 10**8)
+
+        # 5. Expiry cleanup rolls back abandoned reservation
+        prep2 = asyncio.run(eng.prepare_withdraw(miner_addr, 0))
+        eng.store.conn.execute("UPDATE pps_withdraw_reservations SET expires_at = 1 WHERE id = ?", (prep2["reservationId"],))
+        self.assertEqual(eng.cleanup_expired_reservations(), 1)
+        self.assertEqual(int(eng.miner_info(miner_addr)["balances"][0]["pending"]), 10 * 10**8)
+
+    def test_pending_claim_sponsorship_at_zero_doge(self):
+        broadcasted = []
+        miner_wallet = pps.PpsWallet(os.path.join(self.tmp.name, "miner_c.json"), "mainnet")
+        miner_addr = miner_wallet.address
+        dummy_prev = pps.build_unsigned_tx([("00" * 32, 0)], [(50_000_000, miner_wallet.script_pubkey())])
+
+        class FakeTde:
+            def get(self, path, timeout=8.0):
+                if miner_addr in path:
+                    return [{"txid": "55" * 32, "vout": 0, "satoshis": 50_000_000}] if "utxos" in path else {"coins": [], "tokens": []}
+                return [] if "utxos" in path else {"coins": [], "tokens": []}
+
+        def fake_node(method, *params):
+            if method == "getrawtransaction":
+                return dummy_prev.hex()
+            if method == "sendrawtransaction":
+                broadcasted.append(params[0])
+                return "cc" * 32
+            raise RuntimeError(f"unexpected rpc: {method}")
+
+        eng = self._make_engine(node_call=fake_node, tde_client=FakeTde())
+        nonce, _ = mine_valid_share(
+            network="mainnet", pool_wallet=eng.wallet, token_id=0,
+            anchor_hash=self.anchor_hash, ntime=self.anchor_time + 15,
+            bits=self.work_full_bits, share_target=self.work_full_target,
+        )
+        eng.verify_and_record_share(
+            address=miner_addr, token_id=0, anchor_height=self.anchor_height,
+            anchor_hash=self.anchor_hash, anchor_time=self.anchor_time,
+            version=d.VERSION_BASE, ntime=self.anchor_time + 15,
+            en1=b"\x01\x02\x03\x04", en2=b"\x05\x06\x07\x08", nonce=nonce,
+            bits=self.work_full_bits, share_target=self.work_share_target, source="browser",
+        )
+        # Pool has 0 DOGE -> auto_claim leaves it queued cleanly
+        self.assertEqual(eng.auto_claim_queued_solutions(), 0)
+        pc = eng.list_pending_claims()
+        self.assertEqual(pc["count"], 1)
+
+        # Miner sponsors the CLAIM tx (~0.02 DOGE)
+        prep = asyncio.run(eng.prepare_pending_claim(miner_addr))
+        signed = self._miner_sign_psbt(prep["psbtHex"], miner_wallet, prep["inputsToSign"])
+        sub = asyncio.run(eng.submit_pending_claim(prep["prepId"], signed))
+        self.assertTrue(sub["ok"])
+        self.assertEqual(sub["txid"], "cc" * 32)
+        self.assertEqual(len(broadcasted), 1)
+        self.assertEqual(eng.list_pending_claims()["count"], 0)
 
     def test_http_api_endpoints(self):
         eng = self._make_engine()

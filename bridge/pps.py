@@ -16,6 +16,7 @@ import sqlite3
 import struct
 import subprocess
 import time
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -30,6 +31,8 @@ PPS_FEE_BPS = 200  # 2.00% pool fee -> miners receive 98.00%
 PPS_FEE_PERCENT = 2
 DUST_KOINU = 1_000_000  # 0.01 DOGE output for DogePoW assets
 DEFAULT_FEE_KOINU = 1_000_000  # 0.01 DOGE conservative tx fee (~1 DOGE/kB min relay on Dogecoin)
+PPS_WITHDRAW_GAS_KOINU = int(os.environ.get('DOGEPOW_PPS_WITHDRAW_GAS_KOINU', '3000000'))  # 0.03 DOGE self-sustaining claim-gas contribution
+PPS_RESERVATION_TTL_SEC = 300  # 5 minutes for miner to sign & finalize a prepared withdrawal
 DEFAULT_WALLET_PATH = (
     r"C:\ProgramData\dogepow-pool\pps-wallet.json"
     if os.name == "nt"
@@ -258,6 +261,245 @@ def build_and_sign_p2pkh_tx(
     return version + b"".join(final_in) + out_bytes + locktime
 
 
+
+def _parse_pubkey(pubkey: bytes) -> tuple[int, int]:
+    if len(pubkey) == 33 and pubkey[0] in (0x02, 0x03):
+        x = int.from_bytes(pubkey[1:], "big")
+        if x >= _P:
+            raise ValueError("Invalid compressed pubkey x")
+        y2 = (pow(x, 3, _P) + 7) % _P
+        y = pow(y2, (_P + 1) // 4, _P)
+        if (y * y) % _P != y2:
+            raise ValueError("Pubkey point not on secp256k1")
+        if (y & 1) != (pubkey[0] & 1):
+            y = _P - y
+        return (x, y)
+    if len(pubkey) == 65 and pubkey[0] == 0x04:
+        x = int.from_bytes(pubkey[1:33], "big")
+        y = int.from_bytes(pubkey[33:65], "big")
+        if x >= _P or y >= _P or (y * y - (pow(x, 3, _P) + 7)) % _P != 0:
+            raise ValueError("Invalid uncompressed pubkey")
+        return (x, y)
+    raise ValueError("Unsupported pubkey encoding")
+
+
+def _parse_der_sig(der: bytes) -> tuple[int, int]:
+    if len(der) < 8 or der[0] != 0x30 or der[1] != len(der) - 2:
+        raise ValueError("Invalid DER signature header")
+    pos = 2
+    if der[pos] != 0x02:
+        raise ValueError("Invalid DER r marker")
+    rlen = der[pos + 1]
+    pos += 2
+    r = int.from_bytes(der[pos : pos + rlen], "big")
+    pos += rlen
+    if pos + 2 > len(der) or der[pos] != 0x02:
+        raise ValueError("Invalid DER s marker")
+    slen = der[pos + 1]
+    pos += 2
+    if pos + slen != len(der):
+        raise ValueError("Invalid DER signature length")
+    s = int.from_bytes(der[pos : pos + slen], "big")
+    if not (1 <= r < _N and 1 <= s < _N):
+        raise ValueError("DER signature integer out of range")
+    return r, s
+
+
+def verify_ecdsa_der(pubkey: bytes, sighash32: bytes, der_sig: bytes) -> bool:
+    try:
+        pt = _parse_pubkey(pubkey)
+        r, s = _parse_der_sig(der_sig)
+    except Exception:
+        return False
+    z = int.from_bytes(sighash32, "big")
+    w = pow(s, _N - 2, _N)
+    u1 = (z * w) % _N
+    u2 = (r * w) % _N
+    p1 = _point_mul(u1)
+    p2 = _point_mul(u2, pt)
+    res = _point_add(p1, p2)
+    if res is None:
+        return False
+    return (res[0] % _N) == r
+
+
+def _read_compact_size(buf: bytes, pos: int) -> tuple[int, int]:
+    if pos >= len(buf):
+        raise ValueError("Unexpected EOF reading compact size")
+    b0 = buf[pos]
+    pos += 1
+    if b0 < 0xFD:
+        return b0, pos
+    if b0 == 0xFD:
+        return struct.unpack_from("<H", buf, pos)[0], pos + 2
+    if b0 == 0xFE:
+        return struct.unpack_from("<I", buf, pos)[0], pos + 4
+    return struct.unpack_from("<Q", buf, pos)[0], pos + 8
+
+
+def build_unsigned_tx(inputs: list[tuple[str, int]], outputs: list[tuple[int, bytes]]) -> bytes:
+    version = struct.pack("<I", 1)
+    locktime = struct.pack("<I", 0)
+    in_parts = [_compact_size(len(inputs))]
+    for txid_hex, vout in inputs:
+        in_parts.append(bytes.fromhex(txid_hex)[::-1] + struct.pack("<I", vout) + b"\x00" + b"\xff\xff\xff\xff")
+    out_bytes = _compact_size(len(outputs)) + b"".join(
+        struct.pack("<Q", val) + _compact_size(len(spk)) + spk for val, spk in outputs
+    )
+    return version + b"".join(in_parts) + out_bytes + locktime
+
+
+def legacy_sighash_all(
+    inputs: list[tuple[str, int, bytes]], outputs: list[tuple[int, bytes]], idx: int
+) -> bytes:
+    version = struct.pack("<I", 1)
+    locktime = struct.pack("<I", 0)
+    out_bytes = _compact_size(len(outputs)) + b"".join(
+        struct.pack("<Q", val) + _compact_size(len(spk)) + spk for val, spk in outputs
+    )
+    in_parts = [_compact_size(len(inputs))]
+    for j, (txid_hex, vout, spk) in enumerate(inputs):
+        prev_txid = bytes.fromhex(txid_hex)[::-1]
+        script = spk if j == idx else b""
+        in_parts.append(prev_txid + struct.pack("<I", vout) + _compact_size(len(script)) + script + b"\xff\xff\xff\xff")
+    preimage = version + b"".join(in_parts) + out_bytes + locktime + struct.pack("<I", 1)
+    return d.sha256d(preimage)
+
+
+def assemble_signed_tx(
+    inputs: list[tuple[str, int]], script_sigs: list[bytes], outputs: list[tuple[int, bytes]]
+) -> bytes:
+    if len(inputs) != len(script_sigs):
+        raise ValueError("Mismatched inputs and script_sigs")
+    version = struct.pack("<I", 1)
+    locktime = struct.pack("<I", 0)
+    in_parts = [_compact_size(len(inputs))]
+    for (txid_hex, vout), ssig in zip(inputs, script_sigs):
+        in_parts.append(
+            bytes.fromhex(txid_hex)[::-1]
+            + struct.pack("<I", vout)
+            + _compact_size(len(ssig))
+            + ssig
+            + b"\xff\xff\xff\xff"
+        )
+    out_bytes = _compact_size(len(outputs)) + b"".join(
+        struct.pack("<Q", val) + _compact_size(len(spk)) + spk for val, spk in outputs
+    )
+    return version + b"".join(in_parts) + out_bytes + locktime
+
+
+def _psbt_kv(key: bytes, val: bytes) -> bytes:
+    return _compact_size(len(key)) + key + _compact_size(len(val)) + val
+
+
+def _unsigned_tx_counts(tx: bytes) -> tuple[int, int]:
+    pos = 4  # version
+    n_in, pos = _read_compact_size(tx, pos)
+    for _ in range(n_in):
+        pos += 36  # txid + vout
+        slen, pos = _read_compact_size(tx, pos)
+        pos += slen + 4  # scriptSig + sequence
+    n_out, pos = _read_compact_size(tx, pos)
+    return n_in, n_out
+
+
+def build_psbt(
+    unsigned_tx: bytes,
+    prev_txs: list[bytes],
+    sighash_types: list[int | None] | None = None,
+) -> bytes:
+    n_in, n_out = _unsigned_tx_counts(unsigned_tx)
+    if len(prev_txs) != n_in:
+        raise ValueError("prev_txs count must match unsigned_tx inputs")
+    parts = [b"psbt\xff"]
+    # Global map
+    parts.append(_psbt_kv(b"\x00", unsigned_tx))
+    parts.append(b"\x00")
+    # Input maps
+    for i, ptx in enumerate(prev_txs):
+        parts.append(_psbt_kv(b"\x00", ptx))  # PSBT_IN_NON_WITNESS_UTXO
+        if sighash_types and i < len(sighash_types) and sighash_types[i] is not None:
+            parts.append(_psbt_kv(b"\x03", struct.pack("<I", int(sighash_types[i]))))  # PSBT_IN_SIGHASH_TYPE
+        parts.append(b"\x00")
+    # Output maps
+    parts.append(b"\x00" * n_out)
+    return b"".join(parts)
+
+
+def parse_psbt(psbt_bytes: bytes) -> tuple[bytes, list[dict[str, Any]]]:
+    if not psbt_bytes.startswith(b"psbt\xff"):
+        raise ValueError("Invalid PSBT magic bytes")
+    pos = 5
+
+    def read_map(cur_pos: int) -> tuple[list[tuple[bytes, bytes]], int]:
+        items: list[tuple[bytes, bytes]] = []
+        while True:
+            klen, cur_pos = _read_compact_size(psbt_bytes, cur_pos)
+            if klen == 0:
+                return items, cur_pos
+            key = psbt_bytes[cur_pos : cur_pos + klen]
+            cur_pos += klen
+            vlen, cur_pos = _read_compact_size(psbt_bytes, cur_pos)
+            val = psbt_bytes[cur_pos : cur_pos + vlen]
+            cur_pos += vlen
+            items.append((key, val))
+
+    gmap, pos = read_map(pos)
+    unsigned_tx = None
+    for k, v in gmap:
+        if k == b"\x00":
+            unsigned_tx = v
+            break
+    if unsigned_tx is None:
+        raise ValueError("PSBT missing global unsigned tx")
+    n_in, n_out = _unsigned_tx_counts(unsigned_tx)
+    input_maps: list[dict[str, Any]] = []
+    for _ in range(n_in):
+        imap, pos = read_map(pos)
+        psigs: dict[bytes, bytes] = {}
+        final_ssig: bytes | None = None
+        for k, v in imap:
+            if len(k) > 1 and k[0] == 0x02:
+                psigs[k[1:]] = v
+            elif k == b"\x07":
+                final_ssig = v
+        input_maps.append({"partial_sigs": psigs, "final_scriptsig": final_ssig})
+    for _ in range(n_out):
+        _, pos = read_map(pos)
+    return unsigned_tx, input_maps
+
+
+def _parse_p2pkh_scriptsig(ssig: bytes) -> tuple[bytes, bytes] | None:
+    if len(ssig) < 4:
+        return None
+    a = ssig[0]
+    if a == 0 or a > 75 or len(ssig) < a + 2:
+        return None
+    b = ssig[a + 1]
+    if b == 0 or b > 75 or len(ssig) != a + 2 + b:
+        return None
+    return ssig[1 : 1 + a], ssig[a + 2 :]
+
+
+def extract_p2pkh_sig(inp_map: dict[str, Any], expected_h160: bytes) -> tuple[bytes, bytes]:
+    psigs: dict[bytes, bytes] = inp_map.get("partial_sigs") or {}
+    for pub, sig in psigs.items():
+        if hash160(pub) == expected_h160:
+            if not sig or sig[-1] != 0x01:
+                raise ValueError("Signature must use SIGHASH_ALL (0x01)")
+            return sig, pub
+    fss = inp_map.get("final_scriptsig")
+    if fss:
+        parsed = _parse_p2pkh_scriptsig(fss)
+        if parsed:
+            sig, pub = parsed
+            if hash160(pub) == expected_h160:
+                if not sig or sig[-1] != 0x01:
+                    raise ValueError("Signature must use SIGHASH_ALL (0x01)")
+                return sig, pub
+    raise ValueError("Missing signature for expected miner address")
+
+
 def edict_section(out: int, amount: int) -> bytes:
     return bytes([d.SEC_EDICT]) + d.varint(out) + d.varint(amount)
 
@@ -467,6 +709,22 @@ class PpsStore:
                 updated_at INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_pps_payouts_addr ON pps_payouts(address, created_at);
+
+            CREATE TABLE IF NOT EXISTS pps_withdraw_reservations (
+                id TEXT PRIMARY KEY,
+                payout_id INTEGER NOT NULL,
+                address TEXT NOT NULL,
+                token_id INTEGER NOT NULL,
+                ticker TEXT NOT NULL,
+                divisibility INTEGER NOT NULL,
+                amount TEXT NOT NULL,
+                unsigned_tx_hex TEXT NOT NULL,
+                meta_json TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                expires_at INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_pps_res_status ON pps_withdraw_reservations(status, expires_at);
             """
         )
 
@@ -647,6 +905,93 @@ class PpsStore:
             cur.execute("ROLLBACK")
             raise
 
+
+    def create_reservation(
+        self,
+        *,
+        res_id: str,
+        payout_id: int,
+        address: str,
+        token_id: int,
+        ticker: str,
+        divisibility: int,
+        amount: int,
+        unsigned_tx_hex: str,
+        meta: dict[str, Any],
+        expires_at: int,
+    ) -> None:
+        now = int(time.time())
+        self.conn.execute(
+            """INSERT INTO pps_withdraw_reservations
+               (id, payout_id, address, token_id, ticker, divisibility, amount, unsigned_tx_hex, meta_json, status, expires_at, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+            (res_id, payout_id, address, token_id, ticker, divisibility, str(amount), unsigned_tx_hex, json.dumps(meta), expires_at, now),
+        )
+
+    def get_reservation(self, res_id: str) -> dict[str, Any] | None:
+        r = self.conn.execute(
+            "SELECT * FROM pps_withdraw_reservations WHERE id = ?", (res_id,)
+        ).fetchone()
+        if not r:
+            return None
+        return {
+            "id": str(r["id"]),
+            "payout_id": int(r["payout_id"]),
+            "address": str(r["address"]),
+            "token_id": int(r["token_id"]),
+            "ticker": str(r["ticker"]),
+            "divisibility": int(r["divisibility"]),
+            "amount": int(r["amount"]),
+            "unsigned_tx_hex": str(r["unsigned_tx_hex"]),
+            "meta": json.loads(r["meta_json"]),
+            "status": str(r["status"]),
+            "expires_at": int(r["expires_at"]),
+            "created_at": int(r["created_at"]),
+        }
+
+    def mark_reservation_status(self, res_id: str, status: str) -> None:
+        self.conn.execute(
+            "UPDATE pps_withdraw_reservations SET status = ? WHERE id = ?", (status, res_id)
+        )
+
+    def list_expired_reservations(self, now: int | None = None) -> list[dict[str, Any]]:
+        ts = int(time.time()) if now is None else now
+        rows = self.conn.execute(
+            "SELECT id, payout_id, address, token_id, amount, meta_json FROM pps_withdraw_reservations WHERE status = 'pending' AND expires_at <= ?",
+            (ts,),
+        ).fetchall()
+        return [
+            {
+                "id": str(r["id"]),
+                "payout_id": int(r["payout_id"]),
+                "address": str(r["address"]),
+                "token_id": int(r["token_id"]),
+                "amount": int(r["amount"]),
+                "meta": json.loads(r["meta_json"]),
+            }
+            for r in rows
+        ]
+
+    def list_active_reserved_outpoints(self) -> set[str]:
+        rows = self.conn.execute(
+            "SELECT meta_json FROM pps_withdraw_reservations WHERE status = 'pending'"
+        ).fetchall()
+        out: set[str] = set()
+        for r in rows:
+            m = json.loads(r["meta_json"])
+            for u in m.get("pool_inputs") or []:
+                out.add(f"{u['txid']}:{u['vout']}")
+        return out
+
+    def count_recent_claimed_solutions(self, token_id: int, since_sec: int = 600) -> int:
+        cutoff = int(time.time()) - since_sec
+        return int(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM pps_pool_solutions WHERE token_id = ? AND status = 'claimed' AND updated_at >= ?",
+                (token_id, cutoff),
+            ).fetchone()[0]
+        )
+
     def miner_summary(self, address: str, token_meta_fn: Callable[[int], dict | None]) -> dict:
         rows = self.conn.execute(
             "SELECT token_id, ticker, divisibility, earned, paid, pending, shares, updated_at FROM pps_balances WHERE address = ? ORDER BY token_id ASC",
@@ -805,6 +1150,8 @@ class PpsEngine:
         self.fee_bps = fee_bps
         self._payout_lock = asyncio.Lock()
         self._spent_outpoints: dict[str, float] = {}  # outpoint -> monotonic spend time (prevents mempool double-spend)
+        self.withdraw_gas_koinu: int = PPS_WITHDRAW_GAS_KOINU
+        self._claim_preps: dict[str, dict[str, Any]] = {}  # prep_id -> prepared sponsored claim
 
     def _anchor_window(self) -> int:
         return ref.PARAMS.get(self.network, ref.PARAMS["mainnet"])["anchor_window"]
@@ -1020,6 +1367,7 @@ class PpsEngine:
         deployed-token UTXO as a plain DOGE fee input.
         """
         self._prune_spent()
+        reserved_ops = self.store.list_active_reserved_outpoints()
         plain: list[dict] = []
         by_tok: dict[int, list[dict]] = {}
         assets = self.tde.get(f"/wallet/{self.wallet.address}/spendable-utxos?limit=200")
@@ -1040,7 +1388,7 @@ class PpsEngine:
             if amt > 0:
                 asset_outpoints.add(op)
                 outpoint_tokens.setdefault(op, set()).add(0)
-                if op not in self._spent_outpoints:
+                if op not in self._spent_outpoints and op not in reserved_ops:
                     by_tok.setdefault(0, []).append({"txid": txid, "vout": int(vout_s), "amount": amt, "satoshis": int(c.get("coinValue", DUST_KOINU)), "outpoint": op})
         # Deployed token coins
         for t in (dp.get("tokens") or []):
@@ -1056,7 +1404,7 @@ class PpsEngine:
                 if amt > 0:
                     asset_outpoints.add(op)
                     outpoint_tokens.setdefault(op, set()).add(tid)
-                    if op not in self._spent_outpoints:
+                    if op not in self._spent_outpoints and op not in reserved_ops:
                         by_tok.setdefault(tid, []).append({"txid": txid, "vout": int(vout_s), "amount": amt, "satoshis": int(c.get("coinValue", DUST_KOINU)), "outpoint": op})
         # Tag multi-asset UTXOs and sort single-asset UTXOs first
         for tid, lst in by_tok.items():
@@ -1072,7 +1420,7 @@ class PpsEngine:
                 continue
             op = f"{txid}:{vout}"
             has_other = any(u.get(k) for k in ("inscriptions", "dunes", "drc20", "dalkanes", "datomicals", "bones", "work"))
-            if op in asset_outpoints or op in self._spent_outpoints or has_other:
+            if op in asset_outpoints or op in self._spent_outpoints or op in reserved_ops or has_other:
                 continue
             plain.append({"txid": txid, "vout": int(vout), "satoshis": sats, "outpoint": op})
         plain.sort(key=lambda x: x["satoshis"], reverse=True)
@@ -1111,7 +1459,7 @@ class PpsEngine:
                 self.store.mark_solution(
                     sol["id"],
                     "queued",
-                    error=f"Pool wallet {self.wallet.address} needs DOGE funding to pay claim tx fees",
+                    error="Awaiting claim gas (0 DOGE in pool wallet — any miner can sponsor or withdraw to fund)",
                 )
                 break
             outputs: list[tuple[int, bytes]] = [(0, op_ret), (DUST_KOINU, spk)]
@@ -1132,22 +1480,98 @@ class PpsEngine:
                 break
         return claimed
 
-    async def withdraw(self, address: str, token_id: int, requested_amount: int | None = None) -> dict:
-        """Atomically debit PPS balance and send an on-chain EDICT / TOKEN_EDICT payout to address."""
+    def _address_plain_utxos(self, address: str) -> list[dict]:
+        """Return plain spendable DOGE UTXOs for any address, failing closed on asset lookup errors."""
+        self._prune_spent()
+        assets = self.tde.get(f"/wallet/{address}/spendable-utxos?limit=200")
+        utxo_list = assets if isinstance(assets, list) else assets.get("utxos") or assets.get("list") or []
+        dp = self.tde.get(f"/dogepow/address/{address}")
+        if not isinstance(dp, dict):
+            raise RuntimeError("Invalid DogePoW balance response from indexer")
+        asset_outpoints: set[str] = set()
+        for c in (dp.get("coins") or []):
+            op = c.get("outpoint") or (f"{c['txid']}:{c['vout']}" if "txid" in c else None)
+            if op and int(c.get("amount", 0)) > 0:
+                asset_outpoints.add(op)
+        for t in (dp.get("tokens") or []):
+            for c in (t.get("coins") or []):
+                op = c.get("outpoint") or (f"{c['txid']}:{c['vout']}" if "txid" in c else None)
+                if op and int(c.get("amount", 0)) > 0:
+                    asset_outpoints.add(op)
+        for lp in (dp.get("lp") or dp.get("lpPositions") or []):
+            for c in (lp.get("coins") or []):
+                op = c.get("outpoint") or (f"{c['txid']}:{c['vout']}" if "txid" in c else None)
+                if op and int(c.get("amount", 0)) > 0:
+                    asset_outpoints.add(op)
+        plain: list[dict] = []
+        for u in utxo_list:
+            txid = u.get("txid")
+            vout = u.get("vout")
+            sats = int(u.get("satoshis") or u.get("value") or 0)
+            if not txid or vout is None or sats <= 0:
+                continue
+            op = f"{txid}:{vout}"
+            has_other = any(
+                u.get(k) for k in ("inscriptions", "dunes", "drc20", "dalkanes", "datomicals", "bones", "work", "dogepow")
+            )
+            if op in asset_outpoints or op in self._spent_outpoints or has_other:
+                continue
+            plain.append({"txid": txid, "vout": int(vout), "satoshis": sats, "outpoint": op})
+        plain.sort(key=lambda x: x["satoshis"], reverse=True)
+        return plain
+
+    def _get_prev_tx_bytes(self, txid: str) -> bytes:
+        if not self.node_call:
+            raise RuntimeError("Dogecoin node RPC is not connected")
+        raw_hex = self.node_call("getrawtransaction", txid, False)
+        if not isinstance(raw_hex, str) or not raw_hex:
+            raise RuntimeError(f"Could not fetch previous transaction {txid}")
+        return bytes.fromhex(raw_hex)
+
+    def cleanup_expired_reservations(self) -> int:
+        expired = self.store.list_expired_reservations()
+        for r in expired:
+            self.store.rollback_withdrawal(
+                r["payout_id"], r["address"], r["token_id"], r["amount"], "Withdrawal signing window expired"
+            )
+            self.store.mark_reservation_status(r["id"], "expired")
+        # Also prune stale claim preps (> 5 min)
+        now_m = time.monotonic()
+        stale_preps = [k for k, v in self._claim_preps.items() if now_m - v["created_m"] > PPS_RESERVATION_TTL_SEC]
+        for k in stale_preps:
+            self._claim_preps.pop(k, None)
+        return len(expired)
+
+    async def prepare_withdraw(
+        self,
+        address: str,
+        token_id: int,
+        requested_amount: int | None = None,
+    ) -> dict:
+        """Prepare a zero-operator-cost 2-party PSBT withdrawal funded by the miner's wallet.
+
+        Pool provides only the token/WORK UTXO(s). Miner provides plain DOGE UTXO(s) covering
+        their own output dust, dynamic network fee, and a self-sustaining pool claim-gas output
+        (default 0.03 DOGE, kept separate from asset change so it is pure plain DOGE).
+        Pool does NOT sign until finalize_withdraw verifies the miner's SIGHASH_ALL signature.
+        """
         st, h160 = decode_address(address, self.network)
+        if st != d.SCRIPT_P2PKH:
+            raise ValueError("PPS miner-funded withdrawals require a standard P2PKH Dogecoin address")
         meta = self._token_meta(token_id)
         div = int(meta.get("divisibility", 8)) if meta else 8
         per_claim = int(meta.get("per_claim", 0)) if meta else 0
         min_payout = min_payout_for_token(token_id, div, per_claim)
 
         async with self._payout_lock:
+            self.cleanup_expired_reservations()
             payout_id, amount, ticker, divisibility = self.store.begin_withdrawal(
                 address, token_id, min_payout, requested_amount
             )
             try:
                 if not self.node_call:
-                    raise RuntimeError("Dogecoin node RPC is not connected for broadcasting payouts.")
-                plain, by_tok = await asyncio.to_thread(self._pool_utxos)
+                    raise RuntimeError("Dogecoin node RPC is not connected for building payouts.")
+                _, by_tok = await asyncio.to_thread(self._pool_utxos)
                 tok_utxos = by_tok.get(token_id, [])
                 sel_tok: list[dict] = []
                 tok_in = 0
@@ -1159,13 +1583,21 @@ class PpsEngine:
                     if tok_in >= amount:
                         break
                 if tok_in < amount:
+                    pending_claims = self.list_pending_claims(token_id=token_id)
+                    if pending_claims["count"] > 0:
+                        raise RuntimeError(
+                            f"Pool has {pending_claims['count']} pending unclaimed {ticker} block(s). "
+                            "Click 'Broadcast Pending Block' (~0.02 DOGE) to unlock them on-chain, then withdraw once confirmed."
+                        )
+                    if self.store.count_recent_claimed_solutions(token_id) > 0:
+                        raise RuntimeError(
+                            f"Pool's recent {ticker} block claim is confirming (~1 min) — try withdrawing again shortly."
+                        )
                     raise RuntimeError(
-                        f"Pool wallet is waiting for claimed {ticker} blocks to confirm before paying out "
-                        f"(available: {tok_in / (10 ** divisibility):g} {ticker})."
+                        f"Pool hot wallet does not have enough confirmed {ticker} yet — please try again shortly."
                     )
-                tok_change = tok_in - amount
-                has_other_asset = any(u.get("has_other_token") for u in sel_tok)
-                need_pool_change_out = tok_change > 0 or has_other_asset
+
+                need_pool_change_out = (tok_in > amount) or any(u.get("has_other_token") for u in sel_tok)
                 sections = [
                     edict_section(1, amount) if token_id == 0 else d.token_edict_section(token_id, 1, amount)
                 ]
@@ -1173,74 +1605,380 @@ class PpsEngine:
                     sections.append(pointer_section(2))
                 op_ret = d.op_return(*sections)
 
-                sel_doge: list[dict] = []
-                doge_in = tok_sats
-                out_cnt = 2 if need_pool_change_out else 1
-                fee = self._estimate_fee(len(sel_tok), out_cnt, len(op_ret))
-                need_outputs_sats = DUST_KOINU + (DUST_KOINU if need_pool_change_out else 0) + fee
-                for u in plain:
-                    if doge_in >= need_outputs_sats:
+                gas_koinu = max(0, int(self.withdraw_gas_koinu))
+                pool_change_sats = DUST_KOINU if need_pool_change_out else 0
+                pool_surplus = max(0, tok_sats - pool_change_sats)
+                pool_gas_sats = gas_koinu + pool_surplus
+                # Ensure pool_gas_sats is either 0 or >= DUST_KOINU so Dogecoin never rejects a dust output
+                if 0 < pool_gas_sats < DUST_KOINU:
+                    pool_gas_sats = DUST_KOINU
+                pool_deficit = max(0, pool_change_sats - tok_sats)
+
+                miner_plain = await asyncio.to_thread(self._address_plain_utxos, address)
+                base_out_cnt = 2 + (1 if need_pool_change_out else 0) + (1 if pool_gas_sats > 0 else 0)
+                sel_miner: list[dict] = []
+                miner_in = 0
+                fee = self._estimate_fee(len(sel_tok) + 1, base_out_cnt + 1, len(op_ret))
+                need_miner_sats = DUST_KOINU + (pool_gas_sats - pool_surplus) + pool_deficit + fee
+                for u in miner_plain:
+                    sel_miner.append(u)
+                    miner_in += u["satoshis"]
+                    fee = self._estimate_fee(len(sel_tok) + len(sel_miner), base_out_cnt + 1, len(op_ret))
+                    need_miner_sats = DUST_KOINU + (pool_gas_sats - pool_surplus) + pool_deficit + fee
+                    if miner_in >= need_miner_sats:
                         break
-                    sel_doge.append(u)
-                    doge_in += u["satoshis"]
-                    fee = self._estimate_fee(len(sel_tok) + len(sel_doge), out_cnt + 1, len(op_ret))
-                    need_outputs_sats = DUST_KOINU + (DUST_KOINU if need_pool_change_out else 0) + fee
-                if doge_in < need_outputs_sats:
+                if miner_in < need_miner_sats:
                     raise RuntimeError(
-                        f"Pool wallet ({self.wallet.address}) needs a small amount of DOGE to cover network transaction fees."
+                        f"Your wallet needs at least {need_miner_sats / 1e8:.4f} spendable DOGE to cover the network fee and pool claim-gas contribution."
                     )
 
                 pool_spk = self.wallet.script_pubkey()
                 dest_spk = payout_script(st, h160)
                 outputs: list[tuple[int, bytes]] = [(0, op_ret), (DUST_KOINU, dest_spk)]
-                doge_change = doge_in - DUST_KOINU - fee
-                if need_pool_change_out or doge_change >= DUST_KOINU:
-                    outputs.append((max(DUST_KOINU, doge_change), pool_spk))
+                if need_pool_change_out:
+                    outputs.append((pool_change_sats, pool_spk))
+                if pool_gas_sats > 0:
+                    outputs.append((pool_gas_sats, pool_spk))
 
-                inputs = [(u["txid"], u["vout"], pool_spk) for u in sel_tok + sel_doge]
-                raw_tx = self.wallet.sign_tx(inputs, outputs)
-                txid = await asyncio.to_thread(self.node_call, "sendrawtransaction", raw_tx.hex())
-                self._mark_spent(sel_tok + sel_doge)
-                self.store.complete_withdrawal(payout_id, txid)
+                total_in = tok_sats + miner_in
+                total_non_change = sum(v for v, _ in outputs)
+                # Recalculate exact fee for final output count (with or without miner change)
+                fee_with_change = self._estimate_fee(len(sel_tok) + len(sel_miner), len(outputs) + 1, len(op_ret))
+                miner_change = total_in - total_non_change - fee_with_change
+                if miner_change >= DUST_KOINU:
+                    outputs.append((miner_change, dest_spk))
+                    final_fee = fee_with_change
+                else:
+                    final_fee = total_in - total_non_change
+
+                all_utxos = sel_tok + sel_miner
+                tx_inputs = [(u["txid"], u["vout"]) for u in all_utxos]
+                unsigned_tx = build_unsigned_tx(tx_inputs, outputs)
+                prev_txs = [await asyncio.to_thread(self._get_prev_tx_bytes, u["txid"]) for u in all_utxos]
+                psbt_bytes = build_psbt(unsigned_tx, prev_txs, [1] * len(all_utxos))
+
+                res_id = uuid.uuid4().hex
+                expires_at = int(time.time()) + PPS_RESERVATION_TTL_SEC
+                meta_blob = {
+                    "pool_inputs": [{"txid": u["txid"], "vout": u["vout"], "satoshis": u["satoshis"]} for u in sel_tok],
+                    "miner_inputs": [{"txid": u["txid"], "vout": u["vout"], "satoshis": u["satoshis"]} for u in sel_miner],
+                    "outputs": [[val, spk.hex()] for val, spk in outputs],
+                    "miner_h160": h160.hex(),
+                    "miner_spk": dest_spk.hex(),
+                }
+                self.store.create_reservation(
+                    res_id=res_id,
+                    payout_id=payout_id,
+                    address=address,
+                    token_id=token_id,
+                    ticker=ticker,
+                    divisibility=divisibility,
+                    amount=amount,
+                    unsigned_tx_hex=unsigned_tx.hex(),
+                    meta=meta_blob,
+                    expires_at=expires_at,
+                )
                 return {
                     "ok": True,
+                    "reservationId": res_id,
                     "payoutId": payout_id,
-                    "txid": txid,
                     "address": address,
                     "tokenId": token_id,
                     "ticker": ticker,
                     "amount": str(amount),
                     "divisibility": divisibility,
+                    "psbtHex": psbt_bytes.hex(),
+                    "inputsToSign": [{"index": len(sel_tok) + i, "sighashType": 1} for i in range(len(sel_miner))],
+                    "feeKoinu": final_fee,
+                    "poolGasKoinu": gas_koinu,
+                    "expiresAt": expires_at,
                 }
             except Exception as ex:
                 self.store.rollback_withdrawal(payout_id, address, token_id, amount, str(ex))
                 raise
 
+    async def finalize_withdraw(self, reservation_id: str, signed_psbt_hex: str) -> dict:
+        """Verify miner-signed PSBT byte-for-byte, co-sign pool input(s) with SIGHASH_ALL, and broadcast."""
+        if not reservation_id or not signed_psbt_hex:
+            raise ValueError("reservationId and psbtHex are required")
+        async with self._payout_lock:
+            self.cleanup_expired_reservations()
+            res = self.store.get_reservation(reservation_id)
+            if not res:
+                raise ValueError("Withdrawal reservation not found")
+            if res["status"] != "pending":
+                raise RuntimeError(f"Withdrawal reservation is already {res['status']}")
+            if int(time.time()) > res["expires_at"]:
+                self.store.rollback_withdrawal(
+                    res["payout_id"], res["address"], res["token_id"], res["amount"], "Withdrawal signing window expired"
+                )
+                self.store.mark_reservation_status(reservation_id, "expired")
+                raise RuntimeError("Withdrawal reservation expired — please start the withdrawal again.")
+
+            try:
+                psbt_bytes = bytes.fromhex(signed_psbt_hex.strip())
+                parsed_unsigned, input_maps = parse_psbt(psbt_bytes)
+            except Exception as ex:
+                raise ValueError(f"Invalid signed PSBT: {ex}") from ex
+
+            if parsed_unsigned.hex() != res["unsigned_tx_hex"]:
+                raise ValueError("Signed PSBT transaction does not match prepared withdrawal — refusing to co-sign")
+
+            meta = res["meta"]
+            pool_inputs = meta["pool_inputs"]
+            miner_inputs = meta["miner_inputs"]
+            outputs: list[tuple[int, bytes]] = [(int(v), bytes.fromhex(s)) for v, s in meta["outputs"]]
+            pool_spk = self.wallet.script_pubkey()
+            miner_spk = bytes.fromhex(meta["miner_spk"])
+            miner_h160 = bytes.fromhex(meta["miner_h160"])
+
+            all_inputs_with_spk: list[tuple[str, int, bytes]] = (
+                [(u["txid"], int(u["vout"]), pool_spk) for u in pool_inputs]
+                + [(u["txid"], int(u["vout"]), miner_spk) for u in miner_inputs]
+            )
+            if len(input_maps) != len(all_inputs_with_spk):
+                raise ValueError("PSBT input count mismatch")
+
+            script_sigs: list[bytes] = [b""] * len(all_inputs_with_spk)
+            # 1. Verify every miner input signature (SIGHASH_ALL)
+            for m_idx in range(len(miner_inputs)):
+                idx = len(pool_inputs) + m_idx
+                sig, pub = extract_p2pkh_sig(input_maps[idx], miner_h160)
+                sh = legacy_sighash_all(all_inputs_with_spk, outputs, idx)
+                if not verify_ecdsa_der(pub, sh, sig[:-1]):
+                    raise ValueError(f"Invalid miner ECDSA signature on input {idx}")
+                script_sigs[idx] = _push_data(sig) + _push_data(pub)
+
+            # 2. Co-sign every pool input with SIGHASH_ALL
+            for p_idx in range(len(pool_inputs)):
+                sh = legacy_sighash_all(all_inputs_with_spk, outputs, p_idx)
+                psig = sign_ecdsa_der(self.wallet._priv_int, sh) + b"\x01"
+                script_sigs[p_idx] = _push_data(psig) + _push_data(self.wallet.pubkey)
+
+            raw_tx = assemble_signed_tx(
+                [(t, v) for t, v, _ in all_inputs_with_spk], script_sigs, outputs
+            )
+            try:
+                txid = await asyncio.to_thread(self.node_call, "sendrawtransaction", raw_tx.hex())
+            except Exception as ex:
+                self.store.rollback_withdrawal(
+                    res["payout_id"], res["address"], res["token_id"], res["amount"], f"Broadcast failed: {ex}"
+                )
+                self.store.mark_reservation_status(reservation_id, "failed")
+                raise RuntimeError(f"Broadcast failed: {ex}") from ex
+
+            self._mark_spent(pool_inputs + miner_inputs)
+            self.store.complete_withdrawal(res["payout_id"], txid)
+            self.store.mark_reservation_status(reservation_id, "completed")
+            return {
+                "ok": True,
+                "payoutId": res["payout_id"],
+                "txid": txid,
+                "address": res["address"],
+                "tokenId": res["token_id"],
+                "ticker": res["ticker"],
+                "amount": str(res["amount"]),
+                "divisibility": res["divisibility"],
+            }
+
+    async def cancel_withdraw(self, reservation_id: str, address: str) -> dict:
+        async with self._payout_lock:
+            self.cleanup_expired_reservations()
+            res = self.store.get_reservation(reservation_id)
+            if not res or res["address"] != address or res["status"] != "pending":
+                return {"ok": True, "cancelled": False}
+            self.store.rollback_withdrawal(
+                res["payout_id"], res["address"], res["token_id"], res["amount"], "Cancelled by user"
+            )
+            self.store.mark_reservation_status(reservation_id, "cancelled")
+            return {"ok": True, "cancelled": True}
+
+    def list_pending_claims(self, token_id: int | None = None) -> dict:
+        tip = self.get_tip() if self.get_tip else None
+        tip_height = int(tip["height"]) if tip else 0
+        queued = self.store.list_queued_solutions(limit=50)
+        active: list[dict[str, Any]] = []
+        by_tok: dict[str, int] = {}
+        for sol in queued:
+            if tip_height and tip_height >= sol["claim_by_height"]:
+                self.store.mark_solution(sol["id"], "expired", error="Anchor window expired before claim")
+                continue
+            by_tok[str(sol["token_id"])] = by_tok.get(str(sol["token_id"]), 0) + 1
+            if token_id is not None and sol["token_id"] != token_id:
+                continue
+            active.append({
+                "id": sol["id"],
+                "tokenId": sol["token_id"],
+                "ticker": sol["ticker"],
+                "anchorHeight": sol["anchor_height"],
+                "claimByHeight": sol["claim_by_height"],
+                "opReturnHex": sol["payload"]["op_return_hex"],
+            })
+        return {"count": len(active), "byToken": by_tok, "claims": active}
+
+    async def prepare_pending_claim(
+        self,
+        address: str,
+        solution_id: int | None = None,
+        token_id: int | None = None,
+    ) -> dict:
+        """Build an unsigned CLAIM PSBT funded by a miner (~0.02 DOGE) so 0-DOGE pools can unlock blocks."""
+        st, h160 = decode_address(address, self.network)
+        if st != d.SCRIPT_P2PKH:
+            raise ValueError("Sponsoring a claim requires a standard P2PKH Dogecoin address")
+        if not self.node_call:
+            raise RuntimeError("Dogecoin node RPC is not connected")
+        self.cleanup_expired_reservations()
+        pending = self.list_pending_claims(token_id=token_id)["claims"]
+        sol = None
+        if solution_id is not None:
+            for c in pending:
+                if c["id"] == int(solution_id):
+                    sol = c
+                    break
+            if not sol:
+                raise ValueError("Pending pool block not found or already claimed")
+        else:
+            if not pending:
+                raise ValueError("No pending pool blocks waiting to be claimed")
+            sol = pending[0]
+
+        op_ret = bytes.fromhex(sol["opReturnHex"])
+        miner_plain = await asyncio.to_thread(self._address_plain_utxos, address)
+        sel: list[dict] = []
+        total_in = 0
+        fee = self._estimate_fee(1, 3, len(op_ret))
+        for u in miner_plain:
+            sel.append(u)
+            total_in += u["satoshis"]
+            fee = self._estimate_fee(len(sel), 3, len(op_ret))
+            if total_in >= DUST_KOINU + fee:
+                break
+        if total_in < DUST_KOINU + fee:
+            raise RuntimeError(
+                f"Your wallet needs at least {(DUST_KOINU + fee) / 1e8:.4f} spendable DOGE to broadcast this pending pool block."
+            )
+
+        pool_spk = self.wallet.script_pubkey()
+        miner_spk = payout_script(st, h160)
+        outputs: list[tuple[int, bytes]] = [(0, op_ret), (DUST_KOINU, pool_spk)]
+        change = total_in - DUST_KOINU - fee
+        if change >= DUST_KOINU:
+            outputs.append((change, miner_spk))
+            final_fee = fee
+        else:
+            final_fee = total_in - DUST_KOINU
+
+        tx_inputs = [(u["txid"], u["vout"]) for u in sel]
+        unsigned_tx = build_unsigned_tx(tx_inputs, outputs)
+        prev_txs = [await asyncio.to_thread(self._get_prev_tx_bytes, u["txid"]) for u in sel]
+        psbt_bytes = build_psbt(unsigned_tx, prev_txs, [1] * len(sel))
+
+        prep_id = uuid.uuid4().hex
+        self._claim_preps[prep_id] = {
+            "solution_id": sol["id"],
+            "token_id": sol["tokenId"],
+            "ticker": sol["ticker"],
+            "address": address,
+            "miner_h160": h160,
+            "miner_spk": miner_spk,
+            "inputs": sel,
+            "outputs": outputs,
+            "unsigned_tx_hex": unsigned_tx.hex(),
+            "created_m": time.monotonic(),
+        }
+        return {
+            "ok": True,
+            "prepId": prep_id,
+            "solutionId": sol["id"],
+            "tokenId": sol["tokenId"],
+            "ticker": sol["ticker"],
+            "psbtHex": psbt_bytes.hex(),
+            "inputsToSign": [{"index": i, "sighashType": 1} for i in range(len(sel))],
+            "feeKoinu": final_fee,
+            "totalCostKoinu": DUST_KOINU + final_fee,
+        }
+
+    async def submit_pending_claim(self, prep_id: str, signed_psbt_hex: str) -> dict:
+        if not prep_id or not signed_psbt_hex:
+            raise ValueError("prepId and psbtHex are required")
+        self.cleanup_expired_reservations()
+        prep = self._claim_preps.get(prep_id)
+        if not prep:
+            raise ValueError("Pending claim preparation not found or expired")
+        try:
+            parsed_unsigned, input_maps = parse_psbt(bytes.fromhex(signed_psbt_hex.strip()))
+        except Exception as ex:
+            raise ValueError(f"Invalid signed PSBT: {ex}") from ex
+        if parsed_unsigned.hex() != prep["unsigned_tx_hex"]:
+            raise ValueError("Signed PSBT does not match prepared claim transaction")
+
+        sel = prep["inputs"]
+        outputs = prep["outputs"]
+        miner_spk = prep["miner_spk"]
+        miner_h160 = prep["miner_h160"]
+        all_inputs = [(u["txid"], int(u["vout"]), miner_spk) for u in sel]
+        if len(input_maps) != len(all_inputs):
+            raise ValueError("PSBT input count mismatch")
+
+        script_sigs: list[bytes] = []
+        for i in range(len(all_inputs)):
+            sig, pub = extract_p2pkh_sig(input_maps[i], miner_h160)
+            sh = legacy_sighash_all(all_inputs, outputs, i)
+            if not verify_ecdsa_der(pub, sh, sig[:-1]):
+                raise ValueError(f"Invalid miner signature on claim input {i}")
+            script_sigs.append(_push_data(sig) + _push_data(pub))
+
+        raw_tx = assemble_signed_tx([(t, v) for t, v, _ in all_inputs], script_sigs, outputs)
+        txid = await asyncio.to_thread(self.node_call, "sendrawtransaction", raw_tx.hex())
+        self._mark_spent(sel)
+        self.store.mark_solution(prep["solution_id"], "claimed", claim_txid=txid)
+        self._claim_preps.pop(prep_id, None)
+        return {
+            "ok": True,
+            "solutionId": prep["solution_id"],
+            "txid": txid,
+            "tokenId": prep["token_id"],
+            "ticker": prep["ticker"],
+        }
+
     def public_stats(self) -> dict:
+        self.cleanup_expired_reservations()
         tip = self.get_tip() if self.get_tip else None
         height = int(tip["height"]) if tip else 0
         st = self.store.stats()
+        pc = self.list_pending_claims()
         return {
             "enabled": True,
+            "zeroOperatorCost": True,
             "feePercent": self.fee_bps / 100.0,
             "feeBps": self.fee_bps,
+            "withdrawGasKoinu": self.withdraw_gas_koinu,
             "poolAddress": self.wallet.address,
             "network": self.network,
             "launch": self.launch_height,
             "launched": height >= self.launch_height,
             "tipHeight": height,
             "minPayoutWork": str(min_payout_for_token(0, 8)),
+            "pendingClaimsCount": pc["count"],
+            "pendingClaimsByToken": pc["byToken"],
             **st,
         }
 
     def miner_info(self, address: str) -> dict:
+        self.cleanup_expired_reservations()
         decode_address(address, self.network)
         s = self.store.miner_summary(address, self._token_meta)
+        pc = self.list_pending_claims()
         return {
             "address": address,
+            "zeroOperatorCost": True,
             "feePercent": self.fee_bps / 100.0,
+            "withdrawGasKoinu": self.withdraw_gas_koinu,
             "poolAddress": self.wallet.address,
             "minPayoutWork": str(min_payout_for_token(0, 8)),
+            "pendingClaimsCount": pc["count"],
+            "pendingClaimsByToken": pc["byToken"],
             **s,
         }
 
@@ -1370,13 +2108,13 @@ async def start_pps_http_server(
                     writer.write(_http_response(200, "OK", engine.miner_info(addr)))
                 except ValueError as e:
                     writer.write(_http_response(400, "Bad Request", {"error": str(e)}))
-            elif method == "POST" and path == "/pps/withdraw":
+            elif method == "POST" and path == "/pps/withdraw/prepare":
                 try:
                     data = json.loads(body.decode("utf-8"))
                     addr = str(data["address"]).strip()
                     token_id = int(data.get("tokenId", 0))
                     req_amt = int(data["amount"]) if data.get("amount") not in (None, "") else None
-                    res = await engine.withdraw(addr, token_id, requested_amount=req_amt)
+                    res = await engine.prepare_withdraw(addr, token_id, requested_amount=req_amt)
                     writer.write(_http_response(200, "OK", res))
                 except ValueError as e:
                     writer.write(_http_response(400, "Bad Request", {"ok": False, "error": str(e)}))
@@ -1384,6 +2122,65 @@ async def start_pps_http_server(
                     writer.write(_http_response(409, "Conflict", {"ok": False, "error": str(e)}))
                 except Exception as e:
                     writer.write(_http_response(500, "Internal Server Error", {"ok": False, "error": str(e)}))
+            elif method == "POST" and path == "/pps/withdraw/finalize":
+                try:
+                    data = json.loads(body.decode("utf-8"))
+                    res_id = str(data["reservationId"]).strip()
+                    psbt_hex = str(data["psbtHex"]).strip()
+                    res = await engine.finalize_withdraw(res_id, psbt_hex)
+                    writer.write(_http_response(200, "OK", res))
+                except ValueError as e:
+                    writer.write(_http_response(400, "Bad Request", {"ok": False, "error": str(e)}))
+                except RuntimeError as e:
+                    writer.write(_http_response(409, "Conflict", {"ok": False, "error": str(e)}))
+                except Exception as e:
+                    writer.write(_http_response(500, "Internal Server Error", {"ok": False, "error": str(e)}))
+            elif method == "POST" and path == "/pps/withdraw/cancel":
+                try:
+                    data = json.loads(body.decode("utf-8"))
+                    res_id = str(data["reservationId"]).strip()
+                    addr = str(data["address"]).strip()
+                    res = await engine.cancel_withdraw(res_id, addr)
+                    writer.write(_http_response(200, "OK", res))
+                except Exception as e:
+                    writer.write(_http_response(400, "Bad Request", {"ok": False, "error": str(e)}))
+            elif method == "GET" and path == "/pps/pending-claims":
+                tid_s = qs.get("tokenId", [None])[0]
+                tid = int(tid_s) if tid_s not in (None, "") else None
+                writer.write(_http_response(200, "OK", engine.list_pending_claims(token_id=tid)))
+            elif method == "POST" and path == "/pps/pending-claims/prepare":
+                try:
+                    data = json.loads(body.decode("utf-8"))
+                    addr = str(data["address"]).strip()
+                    sol_id = int(data["solutionId"]) if data.get("solutionId") not in (None, "") else None
+                    tid = int(data["tokenId"]) if data.get("tokenId") not in (None, "") else None
+                    res = await engine.prepare_pending_claim(addr, solution_id=sol_id, token_id=tid)
+                    writer.write(_http_response(200, "OK", res))
+                except ValueError as e:
+                    writer.write(_http_response(400, "Bad Request", {"ok": False, "error": str(e)}))
+                except RuntimeError as e:
+                    writer.write(_http_response(409, "Conflict", {"ok": False, "error": str(e)}))
+                except Exception as e:
+                    writer.write(_http_response(500, "Internal Server Error", {"ok": False, "error": str(e)}))
+            elif method == "POST" and path == "/pps/pending-claims/submit":
+                try:
+                    data = json.loads(body.decode("utf-8"))
+                    prep_id = str(data["prepId"]).strip()
+                    psbt_hex = str(data["psbtHex"]).strip()
+                    res = await engine.submit_pending_claim(prep_id, psbt_hex)
+                    writer.write(_http_response(200, "OK", res))
+                except ValueError as e:
+                    writer.write(_http_response(400, "Bad Request", {"ok": False, "error": str(e)}))
+                except RuntimeError as e:
+                    writer.write(_http_response(409, "Conflict", {"ok": False, "error": str(e)}))
+                except Exception as e:
+                    writer.write(_http_response(500, "Internal Server Error", {"ok": False, "error": str(e)}))
+            elif method == "POST" and path == "/pps/withdraw":
+                writer.write(_http_response(
+                    400,
+                    "Bad Request",
+                    {"ok": False, "error": "Direct pool-funded withdraw is disabled; use /pps/withdraw/prepare and /pps/withdraw/finalize."},
+                ))
             else:
                 writer.write(_http_response(404, "Not Found", {"error": "Not found"}))
             await writer.drain()
