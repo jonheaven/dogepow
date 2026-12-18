@@ -13,7 +13,7 @@ the funded transaction still has the claim at output 0 and the payout at output 
 spends real DOGE (0.01 to the payout plus the network fee), so it also needs --spend-real-doge, and a
 claim whose fee is above --max-fee is not sent.
 
-  python bridge.py --conf C:/path/dogecoin.conf [--bind 127.0.0.1] [--port 3334] [--difficulty 100000]
+  python bridge.py --conf C:/path/dogecoin.conf [--bind 127.0.0.1] [--port 3334] [--difficulty 1000000]
 """
 import argparse, asyncio, base64, copy, hashlib, json, math, os, re, struct, sys, time, urllib.error, urllib.request
 
@@ -739,7 +739,7 @@ async def main():
     ap.add_argument("--network", default="mainnet", choices=list(VERSIONS))
     ap.add_argument("--bind", default="127.0.0.1", help="0.0.0.0 to accept miners on the LAN")
     ap.add_argument("--port", type=int, default=3334)
-    ap.add_argument("--difficulty", type=float, default=100000, help="protocol difficulty (SPEC START_DIFFICULTY)")
+    ap.add_argument("--difficulty", type=float, default=1000000, help="protocol difficulty (SPEC START_DIFFICULTY)")
     ap.add_argument("--share-difficulty", type=float, default=1000)
     ap.add_argument("--min-share-difficulty", type=float, help="vardiff and suggest_difficulty floor (default 1 on mainnet, 0.0001 elsewhere)")
     ap.add_argument("--share-seconds", type=float, default=10, help="vardiff aims for one share this often")

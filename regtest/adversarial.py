@@ -223,6 +223,23 @@ c = cs.pop(0)
 t = send([work_in(c), coin()], [(0, opret(claim(1, s_combo), edict(2, 50 * W), pointer(3))), (ONE, SA), plain(), plain()], "claim+transfer")
 expect[t] = ("claim + edict + pointer: reward on out 1, 50 → out 2, rest → out 3",
              lambda e: e and e["claim"]["valid"] and e["out"] == {"1": R, "2": 50 * W, "3": R - 50 * W})
+# double spending inside one block. The same solution twice: the second claim spends the first's change,
+# so it is mined after it.
+s_dup = solve(LAUNCH + 1, SA, T0)
+dup1 = claim_tx("double claim, first", s_dup)
+expect[dup1] = ("same solution twice in one block: the first counts", ev_claim(True))
+dup2 = send([(dup1, 2)], [(0, opret(claim(1, s_dup))), (ONE, SA), (ONE, SB)], "double claim, second")
+expect[dup2] = ("same solution twice in one block: the second is refused", ev_claim(False, "solution already claimed"))
+# WORK made in this block and passed on twice in the same block: it moves, it is never copied
+hop1 = send([work_in(dup1), (dup2, 2)], [(ONE, SB)], "fresh WORK spent in its own block")
+expect[hop1] = ("WORK claimed and spent in the same block moves once", lambda e: e and e["in"] == R and e["out"] == {"0": R})
+hop2 = send([(hop1, 0)], [(ONE // 2, SA)], "and again")
+expect[hop2] = ("…and again in the same block", lambda e: e and e["in"] == R and e["out"] == {"0": R})
+try:  # the node itself refuses a second spend of the same coin
+    send([work_in(dup1), coin()], [(ONE, SA)], "spend the claim coin again")
+    check(False, "the node refuses a second spend of a WORK coin")
+except Exception:
+    check(True, "the node refuses a second spend of a WORK coin")
 mine(1)
 
 # ---------- the per-block cap: 21 claims in one block, then the voided one again ----------
@@ -301,6 +318,9 @@ for txid, (label, pred) in expect.items():
     check(pred(by_tx.get(txid)), f"{label}   {json.dumps(by_tx.get(txid))[:160] if not pred(by_tx.get(txid)) else ''}")
 
 s = ix.summary()
+check(ix.balances.get(f"{hop2}:0") == R and f"{dup1}:1" not in ix.balances and f"{hop1}:0" not in ix.balances,
+      "after the in-block hops only the last coin holds that WORK")
+check(sum(ix.balances.values()) == s["supply"], "the coins' balances add up to the supply exactly (nothing copied, nothing lost)")
 check(s["supply"] == s["minted"] - s["burned"], "supply = minted - burned")
 check(s["minted"] == sum(ix.reward(n) for n in range(ix.claims)), f"minted = sum of rewards over {ix.claims} claims (halving every {P['halving']})")
 json.dump({"launch": LAUNCH}, open(os.path.join(HERE, "run", "adversarial.json"), "w"))

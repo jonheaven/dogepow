@@ -29,16 +29,16 @@ Design goals:
 | `LAUNCH_HEIGHT` | 6,504,856 (mainnet, set 2026-12-17) | First block that may be an anchor |
 | `ANCHOR_WINDOW` | 10,080 blocks | A claim must confirm within 10,080 blocks (about 7 days) of its anchor, so miners can claim from their own wallets when they like (regtest: 30) |
 | `TIME_WINDOW` | 7200 s | Header time must be in `[anchor_time, anchor_time + 7200]` |
-| `EPOCH` | 240 blocks | Difficulty period (~4 hours) |
-| `TARGET_PER_BLOCK` | 1 | Claims per block the difficulty aims for |
+| `EPOCH` | 720 blocks | Difficulty period (~12 hours; regtest: 20) |
+| `BLOCKS_PER_CLAIM` | 10 | The difficulty aims for one claim every 10 blocks, about one every 10 minutes like Bitcoin's blocks (divides `EPOCH`; regtest: 2) |
 | `MAX_PER_BLOCK` | 20 | Valid claims counted per block; later ones in the block are void |
-| `START_DIFFICULTY` | 100,000 | About 6 minutes per solution for one 1.2 TH/s Bitaxe |
+| `START_DIFFICULTY` | 1,000,000 | About one solution an hour for one 1.2 TH/s Bitaxe |
 | `DECIMALS` | 8 | WORK amounts are integers of 10⁻⁸ WORK |
 | `REWARD_0` | 1,000 WORK | Reward for each of the first `HALVING` claims |
 | `HALVING` | 210,000 claims | The reward halves after every 210,000 valid claims |
 | Max supply | → 420,000,000 WORK | Sum of the halving series; the reward stops when it rounds to 0 |
 
-At one claim a block, each halving period lasts about 146 days.
+At one claim every 10 blocks (about 144 a day), each halving period lasts about 4 years, as in Bitcoin.
 
 ## 3. The work
 
@@ -115,11 +115,11 @@ own address, so the claim costs the miner only the network fee.
 
 The targets are 256-bit integers. `DIFF1 = 0xFFFF × 2²⁰⁸`, Bitcoin's difficulty-1 target.
 
-- **Epochs:** epoch `e` covers blocks `[LAUNCH_HEIGHT + 240e, LAUNCH_HEIGHT + 240(e+1))`.
+- **Epochs:** epoch `e` covers blocks `[LAUNCH_HEIGHT + EPOCH·e, LAUNCH_HEIGHT + EPOCH·(e+1))`.
 - **Starting target:** `T₀ = DIFF1 / START_DIFFICULTY`.
 - **Adjustment:** when epoch `e` ends, let `C` be the number of valid claims confirmed in its blocks. Then
-  `T_{e+1} = T_e × (240 × TARGET_PER_BLOCK) / max(C, 1)`.
-  This is integer arithmetic: multiply first, then divide.
+  `T_{e+1} = T_e × (EPOCH / BLOCKS_PER_CLAIM) / max(C, 1)`, that is `T_e × 72 / max(C, 1)` on mainnet.
+  This is integer arithmetic: `EPOCH / BLOCKS_PER_CLAIM` is exact, then multiply first, then divide.
 - **Clamps:** the new target is clamped to `[T_e / 4, T_e × 4]` and to at most `DIFF1`.
 - **Rounding:** each epoch's target is rounded down through compact `bits`, so the target in force is
   `bits_to_target(target_to_bits(T))`.
@@ -213,9 +213,9 @@ the username.
 
 Some scale numbers at the starting difficulty:
 
-- One Bitaxe (~1.2 TH/s): one solution about every 6 minutes.
-- A 100 TH/s machine: roughly 14 solutions a block. `MAX_PER_BLOCK` caps the count, and within an epoch
-  or two the difficulty rises until about one claim a block is valid.
+- One Bitaxe (~1.2 TH/s): about one solution an hour.
+- A 100 TH/s machine: about 1.4 solutions a block, ten times the aim. Within two epochs (about a day)
+  the difficulty rises until about one claim every 10 blocks is valid.
 
 ## 9. Later versions: WORK as fuel (outline, not specified yet)
 
@@ -241,7 +241,6 @@ These sections are reserved as `0x04` and up.
 1. The final protocol name and the base token's ticker (WORK is kept for launch).
 2. Supply schedule: `REWARD_0`, `HALVING`, decimals.
 3. ~~`LAUNCH_HEIGHT`~~: decided, mainnet block 6,504,856; tested on regtest instead of testnet.
-4. `MAX_PER_BLOCK` and `TARGET_PER_BLOCK`: fewer claims per block means less chain load but a bigger
-   advantage for large miners.
+4. ~~`BLOCKS_PER_CLAIM`~~: decided 2026-12-18, one claim every 10 blocks (halvings about every 4 years).
 5. ~~Who pays claim fees~~: decided, each miner claims from their own wallet and pays the network fee;
    the public pool takes no fee.

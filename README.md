@@ -32,8 +32,9 @@ WORK and never spends a coin carrying it as plain DOGE.
   anchor, and the miner's own wallet pays its network fee. On the public pool, solutions are claimed
   on [DPAYMARKET](https://doginals.store/dogepow) from the wallet whose address mined them. A claim's
   work must meet the harder of its anchor's difficulty and the difficulty when it is claimed.
-- **Difficulty** starts at 100,000 and retargets every 240 blocks toward one claim per block (at most
-  4× per step). At most 20 claims count per block.
+- **Difficulty** starts at 1,000,000 and retargets every 720 blocks (about 12 hours) toward one claim
+  every 10 blocks, about one every 10 minutes like Bitcoin (at most 4× per step), so the reward halves
+  about every 4 years. At most 20 claims count per block.
 - **WORK lives on outputs.** A transfer message moves amounts between outputs; a spend without one
   moves it all to the first non-OP_RETURN output.
 

@@ -44,7 +44,8 @@ def fresh(launch, height):
 # ---- 1. reorgs ------------------------------------------------------------------------------
 print("1. reorgs")
 launch = json.load(open(os.path.join(OUT, "adversarial.json")))["launch"]   # a chain with claims, malformed messages, an epoch
-args = types.SimpleNamespace(conf=CONF, rpc_url=RPC_URL, network="regtest", launch=launch, target_bits=None, difficulty=1)
+args = types.SimpleNamespace(conf=CONF, rpc_url=RPC_URL, network="regtest", launch=launch, target_bits=None, difficulty=1,
+                             stats=os.path.join(HERE, "run", "limits-pool-stats.json"))
 b = br.Bridge(args)
 tip = rpc("getblockcount")
 b.follow(tip)

@@ -84,11 +84,11 @@ check(all(x["anchor_height"] >= LAUNCH for x in sols), "no solution anchored bef
 epochs = [e for e in ix.events if e.get("event") == "epoch"]
 print("  epochs:", [(e["height"], e["claims"], e["next_bits"]) for e in epochs])
 check(len(epochs) >= 1, "at least one difficulty adjustment")
-# recompute every retarget independently of the indexer: T' = clamp(T * epoch * per_block / max(C, 1), T/4, 4T, max)
+# recompute every retarget independently of the indexer: T' = clamp(T * (epoch / blocks_per_claim) / max(C, 1), T/4, 4T, max)
 t = ref.rounded(ix.p["start_target"])
 ok_rt = True
 for e in epochs:
-    want = min(max(t * ix.p["epoch"] * ix.p["per_block"] // max(e["claims"], 1), t // 4), t * 4, ix.p["max_target"])
+    want = min(max(t * (ix.p["epoch"] // ix.p["blocks_per_claim"]) // max(e["claims"], 1), t // 4), t * 4, ix.p["max_target"])
     want = ref.rounded(want)
     ok_rt &= f"{d.target_to_bits(want):08x}" == e["next_bits"]
     t = want
