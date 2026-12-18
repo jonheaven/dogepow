@@ -36,7 +36,8 @@ print(f"launch height {LAUNCH}, miner address {miner}")
 
 bridge = subprocess.Popen([PY, "-u", os.path.join(HERE, "..", "bridge", "bridge.py"), "--conf", CONF, "--rpc-url", "http://127.0.0.1:18332",
                            "--network", "regtest", "--port", str(PORT), "--launch", str(LAUNCH), "--broadcast",
-                           "--share-difficulty", "0.00002", "--min-share-difficulty", "0.00001", "--solutions", SOL],
+                           "--share-difficulty", "0.00002", "--min-share-difficulty", "0.00001", "--solutions", SOL]
+                          + os.environ.get("E2E_BRIDGE_ARGS", "").split(),
                           stdout=open(os.path.join(OUT, "bridge.log"), "w"), stderr=subprocess.STDOUT)
 time.sleep(3)
 rpc("generate", 1)  # block LAUNCH: the first anchor

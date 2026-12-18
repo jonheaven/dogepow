@@ -15,8 +15,10 @@ miner ──► pool.doginals.store:3334 ──► relay VPS ══ SSH reverse 
   (Cloudflare Spectrum's arbitrary-TCP mode is an Enterprise feature). The DNS records are therefore
   **DNS only** (grey cloud) and point at the relay, not at the node.
 - **The pool spends real DOGE.** Every solution is claimed from the node's wallet: 0.01 DOGE to the
-  miner's payout output plus the network fee (`--max-fee` caps one claim's fee, 1 DOGE here). Before
-  the launch block it hands out no work and spends nothing.
+  miner's payout output plus the network fee (`--max-fee` caps one claim's fee, 1 DOGE here), and at
+  most `--max-doge-per-day` in any 24 hours (`-MaxDogePerDay`, 100 DOGE unless you pass another
+  value; solutions past it are dropped unsent and logged). Before the launch block it hands out no
+  work and spends nothing.
 
 ## 1. The relay (Ubuntu VPS)
 
@@ -84,7 +86,7 @@ An `A` record for each pool name, pointing at the relay, **DNS only**:
    start with Windows and restart if they stop:
    - **DogePowTunnel:** `ssh -N -R 0.0.0.0:3334:127.0.0.1:3334 pooltunnel@relay`, with the key copied to
      `C:\ProgramData\dogepow-tunnel` (SYSTEM and Administrators only).
-   - **DogePowPool:** `bridge.py --bind 127.0.0.1 --port 3334 --broadcast --spend-real-doge --max-fee 1`,
+   - **DogePowPool:** `bridge.py --bind 127.0.0.1 --port 3334 --broadcast --spend-real-doge --max-fee 1 --max-doge-per-day 100`,
      started after the Dogecoin node's service.
 
    Your normal account can then `Stop-Service DogePowPool` (which stops the spending) or restart either

@@ -14,7 +14,7 @@ claim whose fee is above --max-fee is not sent.
 
   python bridge.py --conf C:/path/dogecoin.conf [--bind 127.0.0.1] [--port 3334] [--difficulty 100000]
 """
-import argparse, asyncio, base64, hashlib, json, os, struct, sys, time, urllib.error, urllib.request
+import argparse, asyncio, base64, copy, hashlib, json, os, struct, sys, time, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reference"))
 import dogepow as d  # noqa: E402
@@ -47,6 +47,17 @@ def decode_address(addr: str, network: str):
     if raw[0] == p2sh:
         return d.SCRIPT_P2SH, raw[1:21]
     raise ValueError(f"not a {network} address")
+
+
+def encode_address(script_type: int, h160: bytes, network: str) -> str:
+    raw = bytes([VERSIONS[network][0 if script_type == d.SCRIPT_P2PKH else 1]]) + h160
+    raw += hashlib.sha256(hashlib.sha256(raw).digest()).digest()[:4]
+    n = int.from_bytes(raw, "big")
+    out = ""
+    while n:
+        n, r = divmod(n, 58)
+        out = B58[r] + out
+    return "1" * (len(raw) - len(raw.lstrip(b"\0"))) + out
 
 
 def payout_script(script_type: int, h160: bytes) -> bytes:
@@ -93,6 +104,11 @@ class Job:
         return b"".join(p[i:i + 4][::-1] for i in range(0, 32, 4)).hex()
 
 
+CHECKPOINT_DEPTH = 12   # blocks behind the tip: deeper reorgs read again from the launch block
+CHECKPOINT_EVERY = 20
+MAX_QUEUE = 500          # solutions waiting to be claimed (20 per block x 6 blocks is all that can ever count)
+
+
 class Bridge:
     def __init__(self, args):
         self.args = args
@@ -105,7 +121,21 @@ class Bridge:
         self.next_job = 0
         self.stats = {"shares": 0, "solutions": 0, "rejected": 0}
         # With --launch the bridge follows the protocol's own difficulty through the reference indexer.
-        self.ix = ref.Indexer(args.network, args.launch, ref.anchor_lookup_from(self.node.call)) if args.launch else None
+        self.ix = self.new_index() if args.launch else None
+        self.ix_hash = None          # hash of the block self.ix last indexed (to notice reorgs)
+        self.checkpoint = None       # (copy of the index, its block hash) some blocks back, to rewind to on a reorg
+        self.tip_height = None
+        # Claims wait here and go out in the background: never more than --max-claims-per-block of
+        # ours waiting in the mempool at once (only MAX_PER_BLOCK claims count per block, so the next
+        # block can't be handed more), never after their anchor has gone stale, and never past the
+        # --max-doge-per-day budget.
+        self.queue: list[dict] = []
+        self.in_flight: list[str] = []               # our claim txids not yet in a block
+        self.spent: list[tuple[float, float]] = []   # (time, DOGE) of each claim sent
+        self.wake = asyncio.Event()
+
+    def new_index(self):
+        return ref.Indexer(self.args.network, self.args.launch, ref.anchor_lookup_from(self.node.call))
 
     def new_en1(self) -> bytes:
         self.next_en1 = (self.next_en1 + 1) & 0xFFFFFFFF
@@ -124,8 +154,10 @@ class Bridge:
                         log(f"waiting for the launch: block {self.args.launch:,}, {self.args.launch - b['height']:,} to go; no work handed out before it")
                         await asyncio.sleep(self.args.poll)
                         continue
+                    self.tip_height = b["height"]
+                    self.wake.set()
                     if self.ix:
-                        await asyncio.to_thread(ref.sync, self.ix, self.node.call, b["height"])
+                        await asyncio.to_thread(self.follow, b["height"])
                         t = self.ix.target_for_anchor(b["height"])
                         if t is not None:
                             bits = d.target_to_bits(t)
@@ -142,8 +174,97 @@ class Bridge:
                 log("tip check failed:", type(e).__name__, str(e)[:120])
             await asyncio.sleep(self.args.poll)
 
-    def broadcast(self, entry: dict) -> str:
-        """Send a claim from the node wallet (regtest/testnet only). Returns the txid."""
+    def follow(self, height: int):
+        """Bring the reference index to `height`. After a reorg, go back to the checkpoint (an index
+        copy CHECKPOINT_DEPTH+ blocks behind the tip) if its block is still in the chain, else read
+        again from the launch block."""
+        call = self.node.call
+        if self.ix.height >= self.args.launch and (self.ix.height > height or call("getblockhash", self.ix.height) != self.ix_hash):
+            cp = self.checkpoint
+            if cp and cp[0].height <= height and call("getblockhash", cp[0].height) == cp[1]:
+                log(f"reorg below block {self.ix.height}: going back to block {cp[0].height}")
+                self.ix = copy.deepcopy(cp[0])
+            else:
+                log(f"reorg below block {self.ix.height}: re-reading DogePoW from the launch block")
+                self.ix = self.new_index()
+                self.checkpoint = None
+            # anchor hashes and times the old lookup remembered may belong to the replaced blocks
+            self.ix.anchor_lookup = ref.anchor_lookup_from(call)
+        keep = height - CHECKPOINT_DEPTH
+        if keep >= self.args.launch and keep > self.ix.height and (not self.checkpoint or keep - self.checkpoint[0].height >= CHECKPOINT_EVERY):
+            ref.sync(self.ix, call, keep)
+            self.ix.events.clear()
+            snap = copy.copy(self.ix)
+            snap.anchor_lookup = None
+            self.checkpoint = (copy.deepcopy(snap), call("getblockhash", keep))
+        ref.sync(self.ix, call, height)
+        self.ix.events.clear()           # the bridge only needs the counters and targets
+        self.ix_hash = call("getblockhash", self.ix.height) if self.ix.height >= self.args.launch else None
+
+    def spent_today(self) -> float:
+        now = time.time()
+        self.spent = [(t, v) for t, v in self.spent if now - t < 86400]
+        return sum(v for _, v in self.spent)
+
+    def enqueue(self, entry: dict):
+        # only MAX_PER_BLOCK claims per block can count, for ANCHOR_WINDOW blocks: more than that waiting is never sent
+        if len(self.queue) >= MAX_QUEUE:
+            entry["claim_error"] = f"queue full ({MAX_QUEUE} solutions already waiting); not sent"
+            self.record(entry)
+            log(f"solution {entry['work_hash'][:16]}... from {entry['address']}: {entry['claim_error']}")
+            return
+        self.queue.append(entry)
+        self.wake.set()
+
+    async def claimer(self):
+        """Sends queued claims; see the comment in __init__."""
+        while True:
+            await self.wake.wait()
+            self.wake.clear()
+            tip = self.tip_height
+            if tip is None:
+                continue
+            self.in_flight = await asyncio.to_thread(self.still_unconfirmed, self.in_flight)
+            self.queue.sort(key=lambda e: e["anchor_height"])       # the oldest expire first
+            while self.queue:
+                e = self.queue[0]
+                if tip + 1 - e["anchor_height"] > ref.ANCHOR_WINDOW:
+                    self.queue.pop(0)
+                    e["claim_error"] = f"expired: no free claim slot before block {e['claim_by_height']}"
+                    self.record(e); log(f"solution {e['work_hash'][:16]}... from {e['address']} {e['claim_error']}")
+                    continue
+                if len(self.in_flight) >= self.args.max_claims_per_block:
+                    break                                           # wait for the next block
+                if self.args.max_doge_per_day and self.spent_today() + 0.01 + self.args.max_fee > self.args.max_doge_per_day:
+                    self.queue.pop(0)
+                    e["claim_error"] = f"daily budget of {self.args.max_doge_per_day:g} DOGE reached; not sent"
+                    self.record(e); log(f"solution {e['work_hash'][:16]}... from {e['address']}: {e['claim_error']}")
+                    continue
+                self.queue.pop(0)
+                try:
+                    e["claim_txid"], fee = await asyncio.to_thread(self.broadcast, e)
+                    self.in_flight.append(e["claim_txid"])
+                    self.spent.append((time.time(), 0.01 + fee))
+                    note = f"claimed in {e['claim_txid']}"
+                except Exception as ex:
+                    e["claim_error"] = str(ex)[:200]
+                    note = f"claim failed: {e['claim_error']}"
+                self.record(e)
+                log(f"SOLUTION for {e['address']} on anchor {e['anchor_height']}: {e['work_hash'][:24]}... ({note})")
+
+    def still_unconfirmed(self, txids: list[str]) -> list[str]:
+        """The txids still waiting in the mempool (a txid the node no longer has there was mined or dropped)."""
+        left = []
+        for t in txids:
+            try:
+                self.node.call("getmempoolentry", t)
+                left.append(t)
+            except Exception:
+                pass
+        return left
+
+    def broadcast(self, entry: dict) -> tuple[str, float]:
+        """Send a claim from the node wallet. Returns (txid, network fee in DOGE)."""
         if self.args.network == "mainnet" and not self.args.spend_real_doge:
             raise RuntimeError("broadcasting on mainnet needs --spend-real-doge")
         op = bytes.fromhex(entry["claim_outputs"][0]["script"])
@@ -165,7 +286,7 @@ class Bridge:
         # The payout output now carries WORK. When the payout address is in this same wallet, keep the
         # wallet from spending it as plain DOGE to fund the next claim (that would move the WORK).
         self.node.call("lockunspent", False, [{"txid": txid, "vout": 1}])
-        return txid
+        return txid, float(funded.get("fee", 0))
 
     def record(self, entry: dict):
         with open(self.args.solutions, "a", encoding="utf-8") as f:
@@ -249,14 +370,23 @@ class Client:
             self.reply(mid, True)
         elif method == "mining.authorize":
             user = str(p[0] if p else "").split(".")[0]
+            shown = user
             try:
                 st, h160 = decode_address(user, self.b.args.network)
             except ValueError as e:
-                self.reply(mid, False, [ERR_AUTH, f"username must be a Dogecoin {self.b.args.network} address ({e})", None])
-                return
+                try:
+                    if not self.b.args.accept_mainnet_addresses:
+                        raise
+                    # test mode: a miner set up for mainnet works unchanged; its WORK goes to the same key on regtest
+                    st, h160 = decode_address(user, "mainnet")
+                    user = encode_address(st, h160, self.b.args.network)
+                    shown = f"{shown} (as {user} on {self.b.args.network})"
+                except ValueError:
+                    self.reply(mid, False, [ERR_AUTH, f"username must be a Dogecoin {self.b.args.network} address ({e})", None])
+                    return
             self.payout = (user, st, h160)
             self.reply(mid, True)
-            log("miner", self.peer, "pays to", user)
+            log("miner", self.peer, "pays to", shown)
             self.set_difficulty(self.diff)
             if self.b.current:
                 self.notify(self.b.current, clean=True)
@@ -313,16 +443,11 @@ class Client:
                                   {"script": payout_script(st, h160).hex(), "value": 1000000}],
                 "claim_by_height": job.height + 6,
             }
-            note = "recorded, not broadcast"
             if b.args.broadcast:
-                try:
-                    entry["claim_txid"] = b.broadcast(entry)
-                    note = f"claimed in {entry['claim_txid']}"
-                except Exception as e:
-                    entry["claim_error"] = str(e)[:200]
-                    note = f"claim failed: {entry['claim_error']}"
-            b.record(entry)
-            log(f"SOLUTION for {self.payout[0]} on anchor {job.height}: {key[::-1].hex()[:24]}... ({note})")
+                b.enqueue(entry)          # sent by Bridge.claimer, off the miners' connection
+            else:
+                b.record(entry)
+                log(f"SOLUTION for {self.payout[0]} on anchor {job.height}: {key[::-1].hex()[:24]}... (recorded, not broadcast)")
 
     def vardiff(self):
         now = time.time()
@@ -355,6 +480,9 @@ async def main():
     ap.add_argument("--broadcast", action="store_true", help="send each claim from the node wallet")
     ap.add_argument("--spend-real-doge", action="store_true", help="allow --broadcast on mainnet (each claim spends real DOGE)")
     ap.add_argument("--max-fee", type=float, default=1.0, help="never send a claim whose network fee is above this (DOGE)")
+    ap.add_argument("--max-claims-per-block", type=int, default=20, help="claims sent per block; only MAX_PER_BLOCK (20) can count, the rest wait for the next block")
+    ap.add_argument("--max-doge-per-day", type=float, default=100, help="stop sending claims once the last 24 h of claims cost this much DOGE (0 = no limit)")
+    ap.add_argument("--accept-mainnet-addresses", action="store_true", help="regtest/testnet only: take a mainnet D/A address as the username (paid to the same key), so a miner set up for mainnet can be tested unchanged")
     ap.add_argument("--target-bits", help="protocol target as compact bits (overrides --difficulty), e.g. 1f400000")
     ap.add_argument("--solutions", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "solutions.jsonl"))
     args = ap.parse_args()
@@ -364,11 +492,13 @@ async def main():
         ap.error("--broadcast on mainnet spends real DOGE: add --spend-real-doge to confirm")
     if args.broadcast and args.network == "mainnet" and not args.launch:
         ap.error("--broadcast on mainnet needs the launch (drop --no-launch)")
+    if args.accept_mainnet_addresses and args.network == "mainnet":
+        ap.error("--accept-mainnet-addresses is a test mode for regtest/testnet")
     bridge = Bridge(args)
     server = await asyncio.start_server(lambda r, w: Client(bridge, r, w).run(), args.bind, args.port)
     log(f"DogePoW bridge on {args.bind}:{args.port} ({args.network}), protocol difficulty {args.difficulty:g}; solutions -> {args.solutions}")
     async with server:
-        await asyncio.gather(server.serve_forever(), bridge.watch_tip())
+        await asyncio.gather(server.serve_forever(), bridge.watch_tip(), bridge.claimer())
 
 
 if __name__ == "__main__":

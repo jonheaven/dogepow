@@ -30,7 +30,8 @@ param(
   [string]$TunnelKey   = "$HOME\.ssh\dogepow_tunnel",
   [string]$KnownHosts  = (Join-Path $PSScriptRoot 'known_hosts'),  # the relay's host key line(s)
   [string]$NodeService = 'DogecoinCore',
-  [int]$Port           = 3334
+  [int]$Port           = 3334,
+  [double]$MaxDogePerDay = 100     # the pool stops sending claims once the last 24 h cost this much DOGE (0 = no limit)
 )
 
 $ErrorActionPreference = 'Continue'
@@ -95,7 +96,7 @@ $tunnel = "-N -i `"$secret\key`" -o UserKnownHostsFile=`"$secret\known_hosts`" -
 Install-Svc 'DogePowTunnel' $ssh $tunnel 'DogePoW pool tunnel (relay)' 'Keeps the SSH tunnel to the relay open so miners reach the pool.' $null
 
 # ---- 2. the pool -------------------------------------------------------------------------------
-$pool = "-u `"$dir\bridge.py`" --conf `"$conf`" --bind 127.0.0.1 --port $port --broadcast --spend-real-doge --max-fee 1 --solutions `"$logs\solutions.jsonl`""
+$pool = "-u `"$dir\bridge.py`" --conf `"$conf`" --bind 127.0.0.1 --port $port --broadcast --spend-real-doge --max-fee 1 --max-doge-per-day $MaxDogePerDay --solutions `"$logs\solutions.jsonl`""
 Install-Svc 'DogePowPool' $py $pool 'DogePoW pool (stratum bridge)' 'Public WORK mining pool. Claims solutions with real DOGE from the node wallet. projects\dogepow\bridge\bridge.py' $NodeService
 
 Start-Service DogePowTunnel

@@ -91,6 +91,13 @@ The bridge turns the Dogecoin chain into stratum jobs. It needs a Dogecoin node 
    claim from the node's wallet. On mainnet that spends real DOGE (0.01 DOGE to the payout plus the
    network fee), so it also needs `--spend-real-doge`; `--max-fee` (default 1 DOGE) caps the fee of
    any one claim.
+   Claims go out from a queue: never more than `--max-claims-per-block` (default 20, the protocol's
+   per-block maximum) of them waiting in the mempool at once, so none is voided by the cap; a
+   solution whose anchor goes stale while it waits is dropped unsent; and once the last 24 hours of
+   claims cost `--max-doge-per-day` (default 100 DOGE, 0 = no limit) the rest are dropped unsent. Each
+   drop is logged and recorded in `solutions.jsonl` with its reason. After a reorg the bridge rewinds
+   its index to a checkpoint 12+ blocks back (or reads again from the launch block if the reorg is
+   deeper).
 
 ## Testing on regtest
 
@@ -104,3 +111,10 @@ the chain to a fixture, and the Rust indexer's tests replay it (in a checkout of
 ```powershell
 $env:DOGEPOW_FIXTURE = "<dir>"; cargo test -p dogeord-indexer --lib dogepow -- --include-ignored
 ```
+
+`regtest/adversarial.py` builds hostile transactions by hand (wrong network byte, work stolen for
+another address, bad times and versions, stale and early anchors, every kind of malformed message,
+duplicate solutions, 21 claims in a block, a claim across a retarget) and checks each verdict;
+`fixtures/adversarial` is that chain as a fixture, so the Rust replay above can be run on it straight
+away (set `DOGEPOW_FIXTURE` to the full path of `fixtures\adversarial`). `regtest/bridge_limits.py` checks the bridge's
+reorg handling, per-block cap and daily budget.
