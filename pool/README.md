@@ -109,6 +109,10 @@ An `A` record for each pool name, pointing at the relay, **DNS only**:
    their wallet's address, checks each one again against the chain and the index, and builds the claim
    for their wallet to sign and pay (about 0.003 DOGE fee, plus 0.01 DOGE that stays theirs on the
    coin that receives the WORK).
+   The bridge also rewrites `pool-stats.json` next to `solutions.jsonl` every 15 s (pool hashrate,
+   miners and workers online, and per address its hashrate, workers, shares and solutions over the
+   last day); `/dogepow` shows it as a pool page where anyone can look an address up. Set
+   `DOGEPOW_POOL_STATS` in the market's `.env` only if the file is somewhere else.
 
 ## Testing without spending
 

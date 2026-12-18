@@ -15,7 +15,7 @@ claim whose fee is above --max-fee is not sent.
 
   python bridge.py --conf C:/path/dogecoin.conf [--bind 127.0.0.1] [--port 3334] [--difficulty 100000]
 """
-import argparse, asyncio, base64, copy, hashlib, json, math, os, struct, sys, time, urllib.error, urllib.request
+import argparse, asyncio, base64, copy, hashlib, json, math, os, re, struct, sys, time, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reference"))
 import dogepow as d  # noqa: E402
@@ -121,6 +121,13 @@ class Bridge:
         self.next_en1 = int.from_bytes(os.urandom(2), "big") << 16
         self.next_job = 0
         self.stats = {"shares": 0, "solutions": 0, "rejected": 0}
+        self.pool = PoolStats()
+        try:
+            st = json.load(open(args.stats + ".state", encoding="utf-8"))
+            if time.time() - st.get("saved", 0) < DAY:
+                self.pool.load(st)
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            pass
         # With --launch the bridge follows the protocol's own difficulty through the reference indexer.
         self.ix = self.new_index() if args.launch else None
         self.ix_hash = None          # hash of the block self.ix last indexed (to notice reorgs)
@@ -253,6 +260,16 @@ class Bridge:
                 self.record(e)
                 log(f"SOLUTION for {e['address']} on anchor {e['anchor_height']}: {e['work_hash'][:24]}... ({note})")
 
+    async def stats_writer(self):
+        """Every 15 s: the pool page's statistics (--stats), and the day's history for a restart."""
+        while True:
+            await asyncio.sleep(15)
+            try:
+                write_json(self.args.stats, {"network": self.args.network, **self.pool.snapshot()})
+                write_json(self.args.stats + ".state", {"saved": int(time.time()), **self.pool.state()})
+            except Exception as e:  # e.g. the file is being read right now: next time
+                log("stats not written:", type(e).__name__, str(e)[:120])
+
     def lock_small_coins(self):
         """Keep the wallet from paying claims with small coins: an inscription, Dune, Bone or WORK sits
         on a coin of a few DOGE at most (0.001 / 0.01 / 0.1 is usual), and spending it as a fee would
@@ -304,6 +321,220 @@ class Bridge:
             f.write(json.dumps(entry) + "\n")
 
 
+# ---------- pool statistics (what a mining pool page shows) ----------
+
+TWO32 = 2 ** 32
+STATS_MAX_MINERS = 5000    # addresses tracked at once (the oldest idle ones go first)
+STATS_MAX_WORKERS = 50     # worker names per address; more share the name "other"
+DAY = 86400
+
+
+class Meter:
+    """Accepted share difficulty per minute (last hour) and per 10 minutes (last day), with counts.
+    Each share of difficulty D stands for D * 2^32 hashes on average."""
+
+    def __init__(self):
+        self.minutes: dict[int, float] = {}
+        self.tens: dict[int, list] = {}   # 10-minute slot -> [difficulty, accepted, rejected, solutions]
+        # first accepted share: a miner that just started isn't averaged over time it wasn't there. The
+        # minutes aren't kept over a restart, so the 10-minute and hour rates count from this run's first.
+        self.first: float | None = None
+        self.first_here: float | None = None
+
+    def add(self, now: float, diff: float = 0.0, rejected: int = 0, solution: int = 0):
+        if diff:
+            if self.first is None:
+                self.first = now
+            if self.first_here is None:
+                self.first_here = now
+            m = int(now // 60)
+            self.minutes[m] = self.minutes.get(m, 0.0) + diff
+        b = self.tens.setdefault(int(now // 600), [0.0, 0, 0, 0])
+        b[0] += diff
+        b[1] += 1 if diff else 0
+        b[2] += rejected
+        b[3] += solution
+
+    def prune(self, now: float):
+        m0, t0 = int(now // 60) - 60, int(now // 600) - 144
+        for k in [k for k in self.minutes if k <= m0]:
+            del self.minutes[k]
+        for k in [k for k in self.tens if k <= t0]:
+            del self.tens[k]
+
+    def rate(self, now: float, seconds: int) -> float:
+        """Average hashes per second over the last `seconds` (10 min or 1 h from minutes, longer from 10-minute slots)."""
+        if seconds <= 3600:
+            m0 = int(now // 60) - seconds // 60
+            total, start = sum(v for k, v in self.minutes.items() if k > m0), (m0 + 1) * 60
+        else:
+            t0 = int(now // 600) - seconds // 600
+            total, start = sum(v[0] for k, v in self.tens.items() if k > t0), (t0 + 1) * 600
+        first = self.first_here if seconds <= 3600 else self.first
+        if first is not None:
+            start = max(start, first)
+        return total * TWO32 / max(now - start, 60)
+
+    def counts(self) -> tuple[int, int, int]:
+        """(accepted, rejected, solutions) over the last day."""
+        return tuple(sum(v[i] for v in self.tens.values()) for i in (1, 2, 3))
+
+    def history(self, now: float) -> list:
+        """[slot start, hashes per second] for each finished 10-minute slot of the last day."""
+        cur = int(now // 600)
+        return [[t * 600, round(self.tens[t][0] * TWO32 / 600) if t in self.tens else 0] for t in range(cur - 144, cur)]
+
+    def busy(self) -> bool:
+        return bool(self.tens)
+
+
+class Worker:
+    def __init__(self, now: float):
+        self.meter = Meter()
+        self.online = 0          # connections using this name now
+        self.since = now         # when the current connection came
+        self.last_share = 0.0
+        self.best = 0.0          # highest share difficulty
+        self.difficulty = 0.0    # share difficulty of the latest connection
+
+
+class Miner:
+    def __init__(self):
+        self.meter = Meter()
+        self.workers: dict[str, Worker] = {}
+        self.best = 0.0
+        self.last_share = 0.0
+        self.solutions_total = 0
+
+
+def worker_name(user: str) -> str:
+    """The part after the first dot of a stratum username, letters, digits, _ and - only (32 at most)."""
+    name = user.split(".", 1)[1] if "." in user else ""
+    return re.sub(r"[^A-Za-z0-9_-]", "", name)[:32] or "default"
+
+
+class PoolStats:
+    def __init__(self):
+        self.pool = Meter()
+        self.miners: dict[str, Miner] = {}
+        self.started = time.time()
+
+    def _miner(self, address: str, create: bool):
+        m = self.miners.get(address)
+        if m is None and create:
+            if len(self.miners) >= STATS_MAX_MINERS:
+                idle = [a for a, x in self.miners.items() if not any(w.online for w in x.workers.values())]
+                if not idle:
+                    return None
+                del self.miners[min(idle, key=lambda a: self.miners[a].last_share)]
+            m = self.miners[address] = Miner()
+        return m
+
+    def _worker(self, m: Miner, name: str, now: float) -> Worker:
+        if name not in m.workers and len(m.workers) >= STATS_MAX_WORKERS:
+            name = "other"
+        if name not in m.workers:
+            m.workers[name] = Worker(now)
+        return m.workers[name]
+
+    def connect(self, address: str, name: str, diff: float):
+        now = time.time()
+        m = self._miner(address, True)
+        if m is None:
+            return None
+        w = self._worker(m, name, now)
+        w.online += 1
+        w.since, w.difficulty = now, diff
+        return w
+
+    def disconnect(self, address: str, w: "Worker | None"):
+        if w is not None and w.online > 0:
+            w.online -= 1
+
+    def share(self, address: str, w: "Worker | None", diff: float, actual: float, solution: bool):
+        now = time.time()
+        m = self.miners.get(address)
+        self.pool.add(now, diff, solution=1 if solution else 0)
+        if m is None or w is None:
+            return
+        for x in (m, w):
+            x.meter.add(now, diff, solution=1 if solution else 0)
+            x.last_share = now
+            x.best = max(x.best, actual)
+        m.solutions_total += 1 if solution else 0
+
+    def reject(self, address: str | None, w: "Worker | None"):
+        now = time.time()
+        self.pool.add(now, rejected=1)
+        m = self.miners.get(address) if address else None
+        if m is not None and w is not None:
+            m.meter.add(now, rejected=1)
+            w.meter.add(now, rejected=1)
+
+    def prune(self, now: float):
+        self.pool.prune(now)
+        for a in list(self.miners):
+            m = self.miners[a]
+            m.meter.prune(now)
+            for n in list(m.workers):
+                w = m.workers[n]
+                w.meter.prune(now)
+                if not w.online and not w.meter.busy():
+                    del m.workers[n]
+            if not m.workers and not m.meter.busy():
+                del self.miners[a]
+
+    def snapshot(self) -> dict:
+        now = time.time()
+        self.prune(now)
+
+        def rates(x: Meter):
+            return {"hashrate_10m": round(x.rate(now, 600)), "hashrate_1h": round(x.rate(now, 3600)), "hashrate_24h": round(x.rate(now, DAY))}
+
+        miners = {}
+        for a, m in self.miners.items():
+            acc, rej, sol = m.meter.counts()
+            miners[a] = {**rates(m.meter), "accepted_24h": acc, "rejected_24h": rej, "solutions_24h": sol, "solutions": m.solutions_total,
+                         "best": m.best, "last_share": int(m.last_share), "history": m.meter.history(now),
+                         "workers": [{"name": n, "online": w.online > 0, **rates(w.meter), "accepted_24h": w.meter.counts()[0], "rejected_24h": w.meter.counts()[1],
+                                      "best": w.best, "last_share": int(w.last_share), "since": int(w.since), "difficulty": w.difficulty}
+                                     for n, w in sorted(m.workers.items())]}
+        acc, rej, sol = self.pool.counts()
+        return {"updated": int(now), "started": int(self.started),
+                "pool": {**rates(self.pool), "accepted_24h": acc, "rejected_24h": rej, "solutions_24h": sol,
+                         "miners_online": sum(1 for m in self.miners.values() if any(w.online for w in m.workers.values())),
+                         "workers_online": sum(w.online for m in self.miners.values() for w in m.workers.values()),
+                         "miners_24h": len(self.miners), "history": self.pool.history(now)},
+                "miners": miners}
+
+    # the day's 10-minute slots survive a restart
+    def state(self) -> dict:
+        return {"pool": self.pool.tens, "miners": {a: {"tens": m.meter.tens, "best": m.best, "last_share": m.last_share, "solutions": m.solutions_total,
+                                                       "workers": {n: {"tens": w.meter.tens, "best": w.best, "last_share": w.last_share} for n, w in m.workers.items()}}
+                                                   for a, m in self.miners.items()}}
+
+    def load(self, st: dict):
+        tens = lambda d: {int(k): [float(v[0]), int(v[1]), int(v[2]), int(v[3])] for k, v in d.items()}
+        self.pool.tens = tens(st.get("pool", {}))
+        self.pool.first = min(self.pool.tens) * 600 if self.pool.tens else None
+        for a, x in list(st.get("miners", {}).items())[:STATS_MAX_MINERS]:
+            m = self.miners[a] = Miner()
+            m.meter.tens, m.best, m.last_share, m.solutions_total = tens(x["tens"]), float(x["best"]), float(x["last_share"]), int(x["solutions"])
+            m.meter.first = min(m.meter.tens) * 600 if m.meter.tens else None
+            for n, y in list(x["workers"].items())[:STATS_MAX_WORKERS]:
+                w = m.workers[n] = Worker(0)
+                w.meter.tens, w.best, w.last_share = tens(y["tens"]), float(y["best"]), float(y["last_share"])
+                w.meter.first = min(w.meter.tens) * 600 if w.meter.tens else None
+        self.prune(time.time())
+
+
+def write_json(path: str, obj):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
 class Client:
     def __init__(self, bridge: Bridge, reader, writer):
         self.b, self.r, self.w = bridge, reader, writer
@@ -318,6 +549,8 @@ class Client:
         # next job, so shares on older jobs are judged by the difficulty they were mined at
         self.job_diff = {}
         self.submitted = False  # a share came in: the miner can no longer choose its own difficulty
+        self.stats_addr = None  # the address as the miner typed it, and its worker in the pool statistics
+        self.worker = None
 
     def send(self, obj):
         self.w.write((json.dumps(obj) + "\n").encode())
@@ -365,6 +598,8 @@ class Client:
             pass
         finally:
             self.b.clients.discard(self)
+            if self.stats_addr:
+                self.b.pool.disconnect(self.stats_addr, self.worker)
             log("miner left", self.peer, self.payout[0] if self.payout else "")
             self.w.close()
 
@@ -390,8 +625,9 @@ class Client:
                 self.diff = max(self.b.args.min_share_difficulty, want)
             self.reply(mid, True)
         elif method == "mining.authorize":
-            user = str(p[0] if p else "").split(".")[0]
-            shown = user
+            raw = str(p[0] if p else "")
+            user = raw.split(".")[0]
+            shown = typed = user
             try:
                 st, h160 = decode_address(user, self.b.args.network)
             except ValueError as e:
@@ -406,6 +642,10 @@ class Client:
                     self.reply(mid, False, [ERR_AUTH, f"username must be a Dogecoin {self.b.args.network} address ({e})", None])
                     return
             self.payout = (user, st, h160)
+            if self.stats_addr:
+                self.b.pool.disconnect(self.stats_addr, self.worker)
+            self.stats_addr = typed
+            self.worker = self.b.pool.connect(typed, worker_name(raw), self.diff)
             self.reply(mid, True)
             log("miner", self.peer, "pays to", shown)
             self.set_difficulty(self.diff)
@@ -426,6 +666,7 @@ class Client:
         job = b.jobs.get(jid)
         if not job:
             b.stats["rejected"] += 1
+            b.pool.reject(self.stats_addr, self.worker)
             self.reply(mid, False, [ERR_JOB, "job not found (stale)", None])
             return
         version = d.VERSION_BASE
@@ -434,6 +675,7 @@ class Client:
         en2, ntime, nonce = bytes.fromhex(en2_hex), int(ntime_hex, 16), int(nonce_hex, 16)
         if len(en2) != 4 or not (job.time <= ntime <= job.time + 7200) or not d.version_ok(version):
             b.stats["rejected"] += 1
+            b.pool.reject(self.stats_addr, self.worker)
             self.reply(mid, False, [20, "bad extranonce2, ntime or version", None])
             return
         _, st, h160 = self.payout
@@ -443,16 +685,21 @@ class Client:
         key = d.sha256d(hdr)
         if key in job.seen:
             b.stats["rejected"] += 1
+            b.pool.reject(self.stats_addr, self.worker)
             self.reply(mid, False, [ERR_DUP, "duplicate share", None])
             return
         need = min(self.diff, self.job_diff.get(jid, self.diff))
         # a solution always counts, whatever the share difficulty
         if h > job.target and h > int(d.DIFF1_TARGET / need):
             b.stats["rejected"] += 1
+            b.pool.reject(self.stats_addr, self.worker)
             self.reply(mid, False, [ERR_LOW, "low difficulty share", None])
             return
         job.seen.add(key)
         b.stats["shares"] += 1
+        b.pool.share(self.stats_addr, self.worker, need, d.DIFF1_TARGET / max(h, 1), h <= job.target)
+        if self.worker is not None:
+            self.worker.difficulty = self.diff
         self.reply(mid, True)
         self.vardiff()
         if h <= job.target:
@@ -510,7 +757,10 @@ async def main():
     ap.add_argument("--accept-mainnet-addresses", action="store_true", help="regtest/testnet only: take a mainnet D/A address as the username (paid to the same key), so a miner set up for mainnet can be tested unchanged")
     ap.add_argument("--target-bits", help="protocol target as compact bits (overrides --difficulty), e.g. 1f400000")
     ap.add_argument("--solutions", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "solutions.jsonl"))
+    ap.add_argument("--stats", help="pool statistics for the pool page, rewritten every 15 s (default: pool-stats.json next to --solutions)")
     args = ap.parse_args()
+    if not args.stats:
+        args.stats = os.path.join(os.path.dirname(os.path.abspath(args.solutions)), "pool-stats.json")
     if args.min_share_difficulty is None:
         args.min_share_difficulty = 1.0 if args.network == "mainnet" else 0.0001
     if args.network == "mainnet" and args.launch is None and not args.no_launch:
@@ -525,7 +775,7 @@ async def main():
     server = await asyncio.start_server(lambda r, w: Client(bridge, r, w).run(), args.bind, args.port)
     log(f"DogePoW bridge on {args.bind}:{args.port} ({args.network}), protocol difficulty {args.difficulty:g}; solutions -> {args.solutions}")
     async with server:
-        await asyncio.gather(server.serve_forever(), bridge.watch_tip(), bridge.claimer())
+        await asyncio.gather(server.serve_forever(), bridge.watch_tip(), bridge.claimer(), bridge.stats_writer())
 
 
 if __name__ == "__main__":

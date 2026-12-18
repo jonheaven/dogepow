@@ -4,7 +4,7 @@ choose its difficulty again once it has sent a share.
 
   python bridge_shares.py
 """
-import os, sys, types
+import json, os, sys, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "bridge"))
@@ -35,11 +35,13 @@ class W:
 args = types.SimpleNamespace(network="regtest", share_difficulty=0.00002, min_share_difficulty=0.00001, share_seconds=10, broadcast=False,
                              solutions=os.devnull)
 bridge = types.SimpleNamespace(args=args, jobs={}, stats={"shares": 0, "solutions": 0, "rejected": 0}, record=lambda e: None,
-                                new_en1=lambda: os.urandom(4))
+                                new_en1=lambda: os.urandom(4), pool=br.PoolStats())
 c = br.Client(bridge, None, W())
 c.subscribed = True
 addr = br.encode_address(d.SCRIPT_P2PKH, bytes(range(20)), "regtest")
 c.payout = (addr, d.SCRIPT_P2PKH, bytes(range(20)))
+c.stats_addr = addr
+c.worker = bridge.pool.connect(addr, br.worker_name(addr + ".rig_1<script>"), c.diff)
 results = []
 c.reply = lambda mid, result=None, error=None: results.append((result, error))
 
@@ -86,6 +88,20 @@ fresh.handle({"id": 4, "method": "mining.suggest_difficulty", "params": [0.00000
 check(fresh.diff == args.min_share_difficulty, "before any share it is taken, but never below the floor")
 fresh.handle({"id": 5, "method": "mining.suggest_difficulty", "params": ["nan"]})
 check(fresh.diff == args.min_share_difficulty, "NaN is ignored")
+
+print("4. pool statistics")
+snap = bridge.pool.snapshot()
+m = snap["miners"].get(addr)
+check(m is not None and m["accepted_24h"] == 1 and m["rejected_24h"] == 1, "the miner's accepted and rejected shares are counted")
+check(m is not None and [w["name"] for w in m["workers"]] == ["rig_1script"] and m["workers"][0]["online"], "worker name kept to letters, digits, _ and -; shown online")
+check(m is not None and m["hashrate_10m"] == round(0.00002 * 2 ** 32 / 60), "hashrate is accepted difficulty x 2^32 over the time mined (a minute at least)")
+check(snap["pool"]["workers_online"] == 1 and snap["pool"]["miners_online"] == 1 and len(snap["pool"]["history"]) == 144, "pool totals and a day of 10-minute history")
+bridge.pool.disconnect(addr, c.worker)
+check(not bridge.pool.snapshot()["miners"][addr]["workers"][0]["online"], "offline after it disconnects, still listed for the day")
+again = br.PoolStats()
+again.load(json.loads(json.dumps(bridge.pool.state())))
+check(again.snapshot()["miners"][addr]["accepted_24h"] == 1, "the day's statistics survive a restart")
+check(br.worker_name("D.") == "default" and br.worker_name("D.a.b") == "ab" and len(br.worker_name("D." + "x" * 99)) == 32, "worker name edge cases")
 
 print()
 print("PASS" if not fails else "FAIL", f": {fails} failed check(s)")
