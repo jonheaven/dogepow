@@ -139,7 +139,7 @@ bob, carol = rpc("getnewaddress"), rpc("getnewaddress")
 part = 100 * 10**8
 t1 = send(c1, [(msg(bytes([d.SEC_EDICT]) + d.varint(1) + d.varint(part), bytes([d.SEC_POINTER]) + d.varint(2)), 0), (bob, 0.01), (carol, 0.01)])
 t2 = send(c2, [(msg(bytes([d.SEC_EDICT]) + d.varint(0) + d.varint(0)), 0), (bob, 0.01)])            # burn everything on purpose
-t3 = send(c3, [(msg(b"\x09\x01"), 0), (carol, 0.01), (bob, 0.01)])                                     # malformed: unknown section
+t3 = send(c3, [(msg(b"\x0a\x01"), 0), (carol, 0.01), (bob, 0.01)])                                     # malformed: unknown section
 t4 = send(c4, [(bob, 0.01), (carol, 0.01)])                                                             # no message at all
 rpc("generate", 1)
 ref.sync(ix, rpc)
@@ -147,7 +147,7 @@ B = ix.balances
 print("\ntransfers:")
 check(B.get(f"{t1}:1") == part and B.get(f"{t1}:2") == a1 - part, f"edict: {W(part)} to output 1, the rest by pointer to output 2")
 check(f"{t2}:1" not in B and ix.burned >= a2, f"edict to the OP_RETURN output burns {W(a2)}")
-check(B.get(f"{t3}:1") == a3 and next(e for e in ix.events if e.get("txid") == t3).get("malformed") == "unknown section 9", "malformed message burns nothing: all to the first plain output")
+check(B.get(f"{t3}:1") == a3 and next(e for e in ix.events if e.get("txid") == t3).get("malformed") == "unknown section 10", "malformed message burns nothing: all to the first plain output")
 check(B.get(f"{t4}:0") == a4, "no message: all to the first output")
 check(sum(B.values()) == ix.minted - ix.burned, "supply still = minted - burned")
 for p in (c1, c2, c3, c4):

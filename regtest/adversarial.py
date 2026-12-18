@@ -169,7 +169,7 @@ t = claim_tx("payout to OP_RETURN", sols[1], out=0); expect[t] = ("payout output
 t = claim_tx("out of range", sols[1], out=7); expect[t] = ("claim names output 7 of 3", ev_malformed("output index"))
 t = claim_tx("two claims", None, body=opret(claim(1, sols[1]), claim(1, sols[2]))); expect[t] = ("two CLAIM sections", ev_malformed("second CLAIM"))
 t = claim_tx("truncated", None, body=opret(claim(1, sols[1])[:20])); expect[t] = ("truncated CLAIM", ev_malformed("truncated CLAIM"))
-t = claim_tx("unknown section", None, body=opret(claim(1, sols[1]), b"\x09")); expect[t] = ("unknown section after a claim", ev_malformed("unknown section"))
+t = claim_tx("unknown section", None, body=opret(claim(1, sols[1]), b"\x0a")); expect[t] = ("unknown section after a claim", ev_malformed("unknown section"))
 t = claim_tx("protocol v2", None, body=opret(claim(1, sols[1]), version=2)); expect[t] = ("protocol version byte 2", lambda e: e is None)
 mine(1)
 

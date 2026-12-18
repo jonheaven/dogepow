@@ -8,8 +8,8 @@
 WORK is a token on Dogecoin that can only come into existence by proof of work. Anyone with SHA-256
 hardware — a Bitaxe, a Bitcoin ASIC, a GPU or a CPU — hashes for it. A valid solution is claimed in an
 ordinary Dogecoin transaction, and every indexer that follows this spec credits the same reward to the
-same coin. WORK then becomes the fuel of the protocol: later versions spend it to deploy and mint other
-tokens (§9), the way BONE works in Bones.
+same coin. WORK then becomes the fuel of the protocol: it is locked to deploy other
+tokens (§9–§13), each mined with its own proof of work and traded in its own WORK pool.
 
 Design goals:
 
@@ -217,18 +217,262 @@ Some scale numbers at the starting difficulty:
 - A 100 TH/s machine: about 1.4 solutions a block, ten times the aim. Within two epochs (about a day)
   the difficulty rises until about one claim every 10 blocks is valid.
 
-## 9. Later versions: WORK as fuel (outline, not specified yet)
+## 9. Multi-token DogePoW: overview
 
-- **DEPLOY:** create a new token by burning WORK. Shorter tickers cost more, as in Bones sealing. The deploy
-  sets mint terms: amount per mint, cap, and price in WORK.
-- **MINT:** pay the price in WORK and receive the mint amount. The WORK paid is locked into the token's
-  pool; nobody can withdraw it.
-- **POOL:** when a token mints out, a constant-product pool opens between WORK and that token, with a 1%
-  fee. This gives every token a built-in market priced in mined WORK.
+From the launch block (6,504,856 on mainnet) DogePoW also supports tokens other than WORK. Every rule in
+§1–§8 for WORK (token id 0) is unchanged: the wire format of CLAIM, EDICT and POINTER, the WORK merkle root,
+rewards, difficulty and allocation. A message that uses only sections `0x01`–`0x03` is processed exactly as
+before, including the malformed-message rule.
 
-These sections are reserved as `0x04` and up.
+- Anyone can **deploy** a token by locking WORK (§10). Each deployed token is **mined with its own SHA-256d
+  proof of work** (§11), with its own difficulty, reward schedule and claim count.
+- Deployed tokens live on outputs like WORK and move with `TOKEN_EDICT` and `POINTER` (§12).
+- Each token can have a constant-product **WORK / TOKEN pool** with a 1% fee: `SWAP`, `POOL_ADD` and
+  `POOL_REMOVE` (§13). When a token is mined out, the protocol opens its pool itself (§11.4).
+- There is no premine and no team allocation for any token.
 
-## 10. Safety notes for wallets and markets
+All amounts are integers in the token's base units (10^-divisibility). All arithmetic is integer arithmetic.
+
+### 9.1 Sections
+
+| Section | Name | Layout |
+|---|---|---|
+| `0x04` | DEPLOY | `0x04` \| ticker_len (1 byte) \| ticker \| divisibility (1 byte) \| per_claim \| max_claims \| start_difficulty \| halving_claims \| claim_work |
+| `0x05` | TOKEN_CLAIM | `0x05` \| token_id \| out (1 byte) \| version (4 LE) \| anchor_height (4 LE) \| time (4 LE) \| extranonce1 (4) \| extranonce2 (4) \| nonce (4 LE) |
+| `0x06` | TOKEN_EDICT | `0x06` \| token_id \| output \| amount |
+| `0x07` | SWAP | `0x07` \| token_id \| direction (1 byte) \| amount_in \| min_out \| output |
+| `0x08` | POOL_ADD | `0x08` \| token_id \| work_in \| token_in \| min_lp \| output |
+| `0x09` | POOL_REMOVE | `0x09` \| token_id \| lp_amount \| min_work \| min_token \| output |
+
+Fields without a size are varints (§6). Sections may appear in any order and, except CLAIM (at most one)
+and POINTER (at most one), any number of times. Sections are applied in the order they appear.
+
+### 9.2 Malformed messages and rejected sections
+
+A message is **malformed** if it has an unknown section (`0x00`, or `0x0a` and up), a truncated field, a
+non-minimal or oversized varint, a second CLAIM or POINTER, a DEPLOY ticker length outside 1–12, a SWAP
+direction above 1, a SWAP `amount_in` of 0, a POOL_ADD `work_in` or `token_in` of 0, a POOL_REMOVE
+`lp_amount` of 0, or any output index that does not exist. A malformed message does nothing: as in §6,
+every token and every LP share held by the inputs goes to the first output that is not OP_RETURN (or is
+burned if there is none).
+
+A section that is well-formed but cannot be carried out (for example a deploy of a ticker that exists, or a
+swap below `min_out`) is **rejected** on its own: it changes nothing, and the other sections still apply.
+
+### 9.3 Allocation across tokens
+
+Each transaction keeps, for every token (WORK included) and for every pool's LP shares, an **unallocated**
+amount: what the inputs hold.
+
+- EDICT (`0x02`) moves unallocated WORK; TOKEN_EDICT moves the named token. `amount = 0` means everything
+  still unallocated.
+- DEPLOY, a TOKEN_CLAIM with `claim_work > 0`, SWAP and POOL_ADD take their WORK or tokens from the
+  unallocated amounts, so an earlier edict can leave too little.
+- A valid WORK CLAIM's reward and a valid TOKEN_CLAIM's reward go to their own `out`.
+- SWAP, POOL_ADD and POOL_REMOVE credit their results directly to their `output`.
+- At the end, every unallocated remainder, for every token and every LP share, goes to the POINTER output
+  if one is given, otherwise to the first output that is not OP_RETURN, otherwise it is burned. This holds
+  for a message with only legacy sections too, and for a transaction with no message.
+- Anything credited to an OP_RETURN output is burned. Burned LP shares are destroyed without withdrawing
+  reserves.
+
+### 9.4 Largest messages
+
+Largest OP_RETURN payload (`DPW` `0x01` plus the section), with a 12-byte ticker and every varint at its
+10-byte maximum:
+
+| Message | Bytes |
+|---|---|
+| DEPLOY | 69 |
+| TOKEN_CLAIM (a token id up to 2^32−1 takes 5 bytes) | 40 |
+| TOKEN_EDICT | 35 |
+| SWAP | 46 |
+| POOL_ADD | 55 |
+| POOL_REMOVE | 55 |
+
+All fit Dogecoin's 80-byte OP_RETURN relay limit.
+
+## 10. DEPLOY (`0x04`)
+
+| Field | Rule |
+|---|---|
+| ticker | 1–12 bytes, each `A`–`Z` or `0`–`9`; unique; `WORK` is reserved |
+| divisibility | 0–8 |
+| per_claim | above 0, base units: the reward of each of the token's first claims |
+| max_claims | above 0: the token's claims stop after this many valid claims |
+| start_difficulty | 1 or more |
+| halving_claims | 0 means the reward never halves; otherwise it halves every this many valid claims |
+| claim_work | WORK base units taken from the inputs by each valid claim of this token and added to its pool; 0 for pure proof of work |
+
+`max_supply = per_claim × max_claims` must be at most 2^64−1.
+
+**Deploy cost by ticker length**, in WORK, taken from the transaction's unallocated WORK and locked into
+the new token's `pool_work` reserve:
+
+| Ticker length | Cost |
+|---|---|
+| 1 | 10,000 WORK |
+| 2 | 5,000 WORK |
+| 3 | 1,000 WORK |
+| 4 | 500 WORK |
+| 5–12 | 100 WORK |
+
+The deploy is rejected, and nothing is taken, when the ticker has a character outside `A`–`Z` and `0`–`9`,
+is `WORK`, is already deployed, divisibility is above 8, `per_claim` or `max_claims` is 0, the max supply
+is above 2^64−1, `start_difficulty` is 0 or so high that the starting target rounds to 0, or the
+unallocated WORK is below the cost.
+
+A successful deploy assigns the next **token id**, a number starting at 1 (0 is WORK), in block and
+transaction order. Deploying does not mint any of the token: its supply comes only from its claims, plus
+the pool floor of §11.4.
+
+## 11. TOKEN_CLAIM (`0x05`): mining a deployed token
+
+### 11.1 The work
+
+The header is the same 80-byte header as §3.2, but the merkle root commits to the token id:
+
+```
+preimage    = "dogepow-token" | token_id (4 bytes LE) | "DPW" | 0x01 | network | script_type | hash160
+              | extranonce1 | extranonce2 | 0x00                                   13 + 4 + 35 bytes
+merkle_root = SHA256d(preimage)
+```
+
+Because the token id is hashed in, a solution for one token never meets another token's commitment, and a
+WORK solution (whose preimage has no domain prefix) never meets a token's. Token ids above 2^32−1 name no
+token.
+
+Pools and miners use the same stratum mapping as §8: `coinb1` is 43 bytes, the 17-byte prefix
+`"dogepow-token" | token_id` followed by the 26-byte WORK coinb1.
+
+### 11.2 Difficulty
+
+Each token has its own targets, on the same epochs as WORK (720 blocks on mainnet, counted from
+`LAUNCH_HEIGHT`).
+
+- **Starting target:** `rounded(min(MAX_TARGET / start_difficulty, MAX_TARGET))`, where `MAX_TARGET` is the
+  network's maximum target (`DIFF1` on mainnet) and `rounded` rounds down through compact bits.
+- **Epochs before the deploy** use the starting target. At the end of each epoch the token retargets like
+  WORK (§5): `T × 72 / max(C, 1)` on mainnet, where `C` is the token's valid claims in the epoch, clamped
+  to 4× either way.
+- A claim's work must be at or below the harder of the anchor epoch's target and the claim epoch's target.
+
+### 11.3 Validity and reward
+
+A TOKEN_CLAIM is valid when:
+
+1. `token_id` names a deployed token.
+2. Output `out` exists and is P2PKH or P2SH.
+3. The anchor is in the window: `LAUNCH_HEIGHT ≤ anchor < claim_height` and within `ANCHOR_WINDOW`.
+4. The version and time rules of §3.2 hold.
+5. The work hash meets the claim target (§11.2).
+6. This token has not already accepted this work hash.
+7. The token has had fewer than `max_claims` valid claims.
+8. The token has fewer than `MAX_PER_BLOCK` (20) valid claims earlier in the same block. This limit counts
+   each token separately, and separately from WORK.
+9. If `claim_work > 0`, the unallocated WORK is at least `claim_work`.
+
+A valid claim mints `reward = per_claim >> (claims_before / halving_claims)` (just `per_claim` when
+`halving_claims` is 0; 0 once the shift reaches 64) to output `out`, counts the claim, and, if
+`claim_work > 0`, moves `claim_work` WORK from unallocated to the token's `pool_work`.
+
+### 11.4 Auto-pool at mint-out
+
+Right after a valid claim makes the token's claims equal `max_claims`, if the token's pool is not open and
+`pool_work > 0`:
+
+- `floor = max(1, minted / 10)`, where `minted` is the token minted by its claims so far;
+- `floor` new tokens are minted into the pool: `pool_token += floor`;
+- `locked_lp = isqrt(pool_work × pool_token)`. If that is 0 the floor is taken back and the pool stays
+  closed; otherwise `lp_total += locked_lp` and the pool opens.
+
+`locked_lp` belongs to the protocol and is never credited to an output, so no one can withdraw it.
+
+## 12. TOKEN_EDICT (`0x06`) and POINTER
+
+TOKEN_EDICT moves `min(amount, unallocated)` of `token_id` to `output`; `amount = 0` means all of it.
+`token_id = 0` moves WORK, like EDICT. A TOKEN_EDICT for a token id that does not exist is ignored.
+POINTER (`0x03`) is unchanged in format and routes the unallocated remainder of every token and every LP
+share (§9.3).
+
+## 13. Pools
+
+Each token has `pool_work`, `pool_token`, `lp_total`, `locked_lp` and `open`. `pool_work` starts with the
+deploy cost and grows by `claim_work`. LP shares are held on outputs, like tokens.
+
+### 13.1 SWAP (`0x07`)
+
+`direction` 0 sells WORK for the token, 1 sells the token for WORK. The swap is rejected, changing
+nothing, when the token does not exist, the pool is not open, the unallocated input is below `amount_in`,
+or the result fails a check below.
+
+```
+eff        = amount_in × 99 / 100
+amount_out = eff × reserve_out / (reserve_in + eff)
+```
+
+`reserve_in` and `reserve_out` are the reserves on the input and output sides. The swap is rejected when
+`amount_out` is 0, `amount_out ≥ reserve_out`, or `amount_out < min_out`. Otherwise the whole `amount_in`
+is added to the input reserve (the 1% fee stays in the pool), `amount_out` is taken from the output
+reserve, and `amount_out` is credited to `output`.
+
+### 13.2 POOL_ADD (`0x08`)
+
+Rejected when the token does not exist or the unallocated WORK or token is below `work_in` or `token_in`.
+
+- **Pool not open and `lp_total = 0`** (never opened, or every share burned): the pool opens with
+  `work_in` and `token_in`, on top of any dust left in the reserves. `lp = isqrt(work_in × token_in)`.
+- **Otherwise** (open, or closed with shares and reserves left):
+
+```
+lp        = min(work_in × lp_total / pool_work, token_in × lp_total / pool_token)
+used_work = ceil(lp × pool_work / lp_total)
+used_tok  = ceil(lp × pool_token / lp_total)
+```
+
+  Only `used_work` and `used_tok` are taken; the rest stays unallocated.
+
+The add is rejected when `lp` is 0 or below `min_lp`. Otherwise the used amounts go into the reserves,
+`lp_total += lp`, the pool is open, and `lp` shares are credited to `output`.
+
+### 13.3 POOL_REMOVE (`0x09`)
+
+Rejected when the token does not exist, the pool is not open, or the unallocated LP shares of the inputs
+are below `lp_amount`.
+
+- If `lp_amount = lp_total` (only possible when the pool has no protocol-locked LP), the remover receives
+  the exact reserves: `work_out = pool_work`, `token_out = pool_token`.
+- Otherwise `work_out = lp_amount × pool_work / lp_total` and `token_out = lp_amount × pool_token / lp_total`.
+
+Rejected when `work_out < min_work`, `token_out < min_token`, or both are 0. Otherwise the shares are
+burned, the reserves fall by the outputs, and both amounts are credited to `output`.
+
+**Closing.** After a removal, if `lp_total = 0` or either reserve is 0, the pool closes (`open = false`).
+Dust left in the reserves stays there and is counted when the pool is reopened (§13.2).
+
+**Protocol-locked liquidity.** The `locked_lp` of an auto-opened pool is part of `lp_total` but is held by
+no output, so the LP shares users hold are at most `lp_total − locked_lp`, and `lp_amount = lp_total` is
+never possible for such a pool. Users can withdraw only their own added liquidity.
+
+## 14. Worked example: token commitment
+
+Payout: P2PKH hash of twenty `0x11` bytes, as in §7. Mainnet, token id 1, extranonce1 `00000001`,
+extranonce2 `00000000`.
+
+```
+preimage             646f6765706f772d746f6b656e010000004450570101001111111111111111111111111111111111111000000010000000000
+merkle_root_internal cb369309010997df6dce2dcb6d07db1f42bf3e9018fae5f37b52dbbb9c264a22
+```
+
+## 15. Indexer events for multi-token transactions
+
+The reference indexer records, besides the WORK fields `in`, `out`, `burned` and `claim`: `deploys`,
+`token_claims`, `swaps`, `pool_adds`, `pool_removes`, `pool_opened`, `tokens_in`, `tokens_out`,
+`tokens_burned`, `lp_in`, `lp_out`, `lp_burned`, and `token_epoch` at epoch ends. A transaction whose
+message uses only §6 sections and whose inputs carry no deployed token or LP share produces exactly the
+events of §6. `vectors/multitoken.json` holds a synthetic regtest chain and the reference result.
+
+## 16. Safety notes for wallets and markets
 
 - WORK sits on ordinary coins. A wallet that does not know WORK may spend such a coin as plain DOGE and
   move the WORK by accident. Markets should guard these coins the way DPAYMARKET guards Bones and Dunes.
@@ -236,7 +480,7 @@ These sections are reserved as `0x04` and up.
 - Reorgs: an indexer re-evaluates claims whenever the anchor or the claim block changes. It must keep
   the hash and time of the last `ANCHOR_WINDOW` blocks to check anchors.
 
-## 11. Open questions
+## 17. Open questions
 
 1. The final protocol name and the base token's ticker (WORK is kept for launch).
 2. Supply schedule: `REWARD_0`, `HALVING`, decimals.

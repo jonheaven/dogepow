@@ -7,8 +7,11 @@ difficulty schedule, rewards and allocation. The explorer's Rust module is check
 """
 import argparse, base64, json, struct, urllib.request
 import dogepow as d
+import multi as mt
+from multi import Multi
 
 U64 = (1 << 64) - 1
+UNDO_BLOCKS = 30   # block undo kept for reorgs
 
 MAINNET_LAUNCH = 6504856  # SPEC §2 LAUNCH_HEIGHT, set 2026-12-17
 
@@ -113,7 +116,7 @@ def is_op_return(script: bytes) -> bool:
 
 # ---------- state ----------
 
-class Indexer:
+class Indexer(Multi):
     def __init__(self, network: str, launch: int, anchor_lookup):
         """anchor_lookup(height) -> (hash_display_hex, time) of the block at that height in this chain."""
         self.net, self.p, self.launch, self.anchor_lookup = network, PARAMS[network], launch, anchor_lookup
@@ -125,6 +128,7 @@ class Indexer:
         self.targets = [rounded(self.p["start_target"])]  # by epoch
         self.epoch_claims = 0
         self.events: list[dict] = []
+        self.init_multi()
 
     # difficulty
     def epoch_of(self, h: int) -> int:
@@ -177,6 +181,11 @@ class Indexer:
         return None
 
     def apply_tx(self, txid: str, inputs: list[str], outputs: list[bytes], height: int, block_claims: list[int]):
+        msg_at, body = find_message(outputs)
+        if (body is not None and has_extended(body)) or any(
+                op in b for b in self.tok_bal.values() for op in inputs) or any(
+                op in b for b in self.lp_bal.values() for op in inputs):
+            return self.apply_tx_multi(txid, inputs, outputs, height, block_claims, msg_at, body)
         held = sum(self.balances.pop(op, 0) for op in inputs)
         n_out = len(outputs)
         first_plain = next((i for i, s in enumerate(outputs) if not is_op_return(s)), None)
@@ -235,6 +244,9 @@ class Indexer:
     def apply_block(self, block: dict):
         h = block["height"]
         assert h == self.height + 1, "blocks must come in order"
+        self._undo[h] = self.snapshot()
+        for old in [k for k in self._undo if k <= h - UNDO_BLOCKS]:
+            del self._undo[old]
         block_claims = [0]
         for tx in block["tx"]:
             if "coinbase" in tx["vin"][0]:
@@ -243,6 +255,7 @@ class Indexer:
             outputs = [bytes.fromhex(o["scriptPubKey"]["hex"]) for o in tx["vout"]]
             self.apply_tx(tx["txid"], inputs, outputs, h, block_claims)
         self.end_block(h)
+        self.end_block_tokens(h)
         self.height = h
 
     def summary(self) -> dict:
@@ -302,3 +315,124 @@ if __name__ == "__main__":
     if a.balances:
         json.dump(ix.balances, open(a.balances, "w"), indent=1, sort_keys=True)
     print(json.dumps(ix.summary()))
+
+
+# ---------- multi-token messages (SPEC sections 9-15) ----------
+
+
+EXTENDED = {d.SEC_DEPLOY, d.SEC_TOKEN_CLAIM, d.SEC_TOKEN_EDICT, d.SEC_SWAP, d.SEC_POOL_ADD, d.SEC_POOL_REMOVE}
+MAX_TOKEN_CLAIMS = 2   # per message; WORK allows one CLAIM
+
+
+def has_extended(body: bytes) -> bool:
+    """Whether the message has a section 0x04-0x09 at a section boundary. Legacy messages are parsed
+    exactly as before; this scan only decides which parser runs, and both reject malformed legacy
+    messages the same way."""
+    i = 0
+    try:
+        while i < len(body):
+            kind = body[i]; i += 1
+            if kind in EXTENDED:
+                return True
+            if kind == d.SEC_CLAIM:
+                i += 25
+            elif kind == d.SEC_EDICT:
+                _, i = read_varint(body, i)
+                _, i = read_varint(body, i)
+            elif kind == d.SEC_POINTER:
+                _, i = read_varint(body, i)
+            else:
+                return False
+    except Malformed:
+        return False
+    return False
+
+
+def parse_multi(data: bytes):
+    """Sections of a message that uses 0x04-0x09, in order, or raise Malformed. Output indexes are
+    checked by the caller."""
+    i, ops = 0, []
+    n_claim = n_pointer = n_tclaim = 0
+    def fixed(n):
+        nonlocal i
+        if i + n > len(data):
+            raise Malformed("truncated section")
+        b = data[i:i + n]; i += n
+        return b
+    while i < len(data):
+        kind = data[i]; i += 1
+        if kind == d.SEC_CLAIM:
+            n_claim += 1
+            if n_claim > 1:
+                raise Malformed("second CLAIM")
+            b = fixed(25)
+            out = b[0]
+            version, anchor, t = struct.unpack("<III", b[1:13])
+            nonce, = struct.unpack("<I", b[21:25])
+            ops.append(("claim", dict(out=out, version=version, anchor=anchor, time=t, en1=b[13:17], en2=b[17:21], nonce=nonce)))
+        elif kind == d.SEC_EDICT:
+            out, i = read_varint(data, i)
+            amount, i = read_varint(data, i)
+            ops.append(("edict", 0, out, amount))
+        elif kind == d.SEC_POINTER:
+            n_pointer += 1
+            if n_pointer > 1:
+                raise Malformed("second POINTER")
+            p, i = read_varint(data, i)
+            ops.append(("pointer", p))
+        elif kind == d.SEC_DEPLOY:
+            n = fixed(1)[0]
+            if not 1 <= n <= 12:
+                raise Malformed("ticker length must be 1 to 12")
+            tick = fixed(n)
+            div = fixed(1)[0]
+            vals = []
+            for _ in range(5):
+                v, i = read_varint(data, i)
+                vals.append(v)
+            ops.append(("deploy", dict(ticker=tick, divisibility=div, per_claim=vals[0], max_claims=vals[1],
+                                       start_difficulty=vals[2], halving_claims=vals[3], claim_work=vals[4])))
+        elif kind == d.SEC_TOKEN_CLAIM:
+            n_tclaim += 1
+            tid, i = read_varint(data, i)
+            b = fixed(25)
+            version, anchor, t = struct.unpack("<III", b[1:13])
+            nonce, = struct.unpack("<I", b[21:25])
+            ops.append(("tclaim", tid, dict(out=b[0], version=version, anchor=anchor, time=t, en1=b[13:17], en2=b[17:21], nonce=nonce)))
+        elif kind == d.SEC_TOKEN_EDICT:
+            tid, i = read_varint(data, i)
+            out, i = read_varint(data, i)
+            amount, i = read_varint(data, i)
+            ops.append(("edict", tid, out, amount))
+        elif kind == d.SEC_SWAP:
+            tid, i = read_varint(data, i)
+            direction = fixed(1)[0]
+            if direction > 1:
+                raise Malformed("SWAP direction must be 0 or 1")
+            a, i = read_varint(data, i)
+            m, i = read_varint(data, i)
+            o, i = read_varint(data, i)
+            if a == 0:
+                raise Malformed("SWAP amount_in is 0")
+            ops.append(("swap", tid, direction, a, m, o))
+        elif kind == d.SEC_POOL_ADD:
+            tid, i = read_varint(data, i)
+            w, i = read_varint(data, i)
+            t, i = read_varint(data, i)
+            m, i = read_varint(data, i)
+            o, i = read_varint(data, i)
+            if w == 0 or t == 0:
+                raise Malformed("POOL_ADD amounts must be above 0")
+            ops.append(("add", tid, w, t, m, o))
+        elif kind == d.SEC_POOL_REMOVE:
+            tid, i = read_varint(data, i)
+            lp, i = read_varint(data, i)
+            mw, i = read_varint(data, i)
+            mtk, i = read_varint(data, i)
+            o, i = read_varint(data, i)
+            if lp == 0:
+                raise Malformed("POOL_REMOVE lp_amount is 0")
+            ops.append(("remove", tid, lp, mw, mtk, o))
+        else:
+            raise Malformed(f"unknown section {kind}")
+    return ops

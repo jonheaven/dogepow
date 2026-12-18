@@ -66,3 +66,37 @@ def op_return(*sections: bytes) -> bytes:
     assert len(payload) <= 80, "Dogecoin relays at most 80 bytes of OP_RETURN data"
     push = bytes([len(payload)]) if len(payload) < 0x4C else bytes([0x4C, len(payload)])
     return b"\x6a" + push + payload
+
+
+# ---------- multi-token sections (SPEC sections 9-15) ----------
+
+SEC_DEPLOY, SEC_TOKEN_CLAIM, SEC_TOKEN_EDICT = 4, 5, 6
+SEC_SWAP, SEC_POOL_ADD, SEC_POOL_REMOVE = 7, 8, 9
+TOKEN_DOMAIN = b"dogepow-token"
+
+def token_preimage(token_id: int, network: str, script_type: int, hash160: bytes, extranonce1: bytes, extranonce2: bytes) -> bytes:
+    """TOKEN_CLAIM merkle preimage: "dogepow-token" | token_id (4 LE) | the WORK preimage (SPEC section 3.1)."""
+    assert 1 <= token_id <= 0xFFFFFFFF
+    return TOKEN_DOMAIN + struct.pack("<I", token_id) + preimage(network, script_type, hash160, extranonce1, extranonce2)
+
+def token_merkle_root(token_id: int, network: str, script_type: int, hash160: bytes, extranonce1: bytes, extranonce2: bytes) -> bytes:
+    return sha256d(token_preimage(token_id, network, script_type, hash160, extranonce1, extranonce2))
+
+def deploy_section(ticker: str, divisibility: int, per_claim: int, max_claims: int, start_difficulty: int, halving_claims: int, claim_work: int) -> bytes:
+    t = ticker.encode("ascii")
+    return bytes([SEC_DEPLOY, len(t)]) + t + bytes([divisibility]) + b"".join(varint(x) for x in (per_claim, max_claims, start_difficulty, halving_claims, claim_work))
+
+def token_claim_section(token_id: int, out: int, version: int, anchor_height: int, time: int, en1: bytes, en2: bytes, nonce: int) -> bytes:
+    return bytes([SEC_TOKEN_CLAIM]) + varint(token_id) + bytes([out]) + struct.pack("<III", version, anchor_height, time) + en1 + en2 + struct.pack("<I", nonce)
+
+def token_edict_section(token_id: int, out: int, amount: int) -> bytes:
+    return bytes([SEC_TOKEN_EDICT]) + varint(token_id) + varint(out) + varint(amount)
+
+def swap_section(token_id: int, direction: int, amount_in: int, min_out: int, out: int) -> bytes:
+    return bytes([SEC_SWAP]) + varint(token_id) + bytes([direction]) + varint(amount_in) + varint(min_out) + varint(out)
+
+def pool_add_section(token_id: int, work_in: int, token_in: int, min_lp: int, out: int) -> bytes:
+    return bytes([SEC_POOL_ADD]) + varint(token_id) + varint(work_in) + varint(token_in) + varint(min_lp) + varint(out)
+
+def pool_remove_section(token_id: int, lp_amount: int, min_work: int, min_token: int, out: int) -> bytes:
+    return bytes([SEC_POOL_REMOVE]) + varint(token_id) + varint(lp_amount) + varint(min_work) + varint(min_token) + varint(out)
