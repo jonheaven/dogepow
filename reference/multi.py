@@ -423,6 +423,9 @@ class Multi:
             r.update(ok=False, reason="output not below the reserve"); return r
         if o < min_out:
             r.update(ok=False, reason="below min_out"); return r
+        u64_max = (1 << 64) - 1
+        if (direction == 0 and t["pool_work"] + amount_in > u64_max) or (direction == 1 and t["pool_token"] + amount_in > u64_max):
+            r.update(ok=False, reason="reserve overflow"); return r
         unalloc[src] -= amount_in
         if direction == 0:
             t["pool_work"] += amount_in; t["pool_token"] -= o
@@ -441,6 +444,8 @@ class Multi:
         t = self.tokens[tid]
         if unalloc.get(0, 0) < work_in or unalloc.get(tid, 0) < token_in:
             r.update(ok=False, reason="not enough input"); return r
+        if not t["pool_open"] and (t["claims"] < t["max_claims"] or (t["lp_total"] == 0 and t["pool_work"] > 0)):
+            r.update(ok=False, reason="pool opens at mint-out"); return r
         if not t["pool_open"] and t["lp_total"] > 0 and t["pool_work"] > 0 and t["pool_token"] > 0:
             # closed by a removal that emptied one reserve while LP shares remain: add proportionally, reopening it
             lp = min(work_in * t["lp_total"] // t["pool_work"], token_in * t["lp_total"] // t["pool_token"])
@@ -448,7 +453,7 @@ class Multi:
             used_t = -(-lp * t["pool_token"] // t["lp_total"])
             opening = False
         elif not t["pool_open"]:
-            # first opening, or reopening after every LP share was burned: initial liquidity on top of any dust left
+            # reopening after mint-out if every LP share was burned and no locked pool_work remains
             lp = math.isqrt(work_in * token_in)
             used_w, used_t = work_in, token_in
             opening = True
@@ -465,6 +470,11 @@ class Multi:
             r.update(ok=False, reason="below min_lp"); return r
         if used_w > work_in or used_t > token_in:
             r.update(ok=False, reason="not enough input"); return r
+        u64_max = (1 << 64) - 1
+        if lp > u64_max or t["lp_total"] + lp > u64_max:
+            r.update(ok=False, reason="LP overflow"); return r
+        if t["pool_work"] + used_w > u64_max or t["pool_token"] + used_t > u64_max:
+            r.update(ok=False, reason="reserve overflow"); return r
         unalloc[0] -= used_w
         unalloc[tid] = unalloc.get(tid, 0) - used_t
         t["pool_work"] += used_w

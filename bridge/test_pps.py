@@ -639,5 +639,133 @@ class TestPps(unittest.TestCase):
         finally:
             eng.store.conn.close()
 
+
+    def test_deployed_token_pps_and_lp_utxo_exclusion(self):
+        """Pass 2 regression: deployed token (token_id=1) share verification, TOKEN_CLAIM,
+        _pool_utxos() parsing /dogepow/address tokens[].coins + excluding lp[].coins from plain DOGE,
+        and 2-party PSBT TOKEN_EDICT + POINTER(2) withdrawal."""
+        miner_priv = 0x5555555555555555555555555555555555555555555555555555555555555555
+        miner_pub = pps.privkey_to_compressed_pubkey(miner_priv)
+        miner_h160 = pps.hash160(miner_pub)
+        miner_addr = pps.encode_address(d.SCRIPT_P2PKH, miner_h160, "mainnet")
+        miner_spk = pps.payout_script(d.SCRIPT_P2PKH, miner_h160)
+
+        prev_miner = pps.build_unsigned_tx([("e1" * 32, 0)], [(50_000_000, miner_spk)])
+        prev_miner_txid = d.sha256d(prev_miner)[::-1].hex()
+        sent_txs = []
+
+        tok_full_target = d.DIFF1_TARGET // 100
+        tok_share_target = d.DIFF1_TARGET // 2
+
+        eng = pps.PpsEngine(
+            network="mainnet",
+            wallet_path=os.path.join(self.tmp.name, "w_tok1.json"),
+            db_path=os.path.join(self.tmp.name, "d_tok1.db"),
+            node_call=lambda m, *args: (
+                prev_miner.hex() if (m == "getrawtransaction" and args[0] == prev_miner_txid)
+                else (prev_pool_tok.hex() if (m == "getrawtransaction" and args[0] == prev_pool_tok_txid)
+                      else (sent_txs.append(args[0]) or d.sha256d(bytes.fromhex(args[0]))[::-1].hex()))
+            ),
+            get_tip=lambda: {"height": self.anchor_height, "hash": self.anchor_hash, "time": self.anchor_time},
+            get_token_info=lambda ref: (
+                {"token_id": 1, "ticker": "DOGE", "divisibility": 8, "reward": 100 * 10**8, "per_claim": 100 * 10**8,
+                 "full_target": tok_full_target, "bits": d.target_to_bits(tok_full_target), "claim_work": 0, "minted_out": False}
+                if str(ref).upper() in ("1", "DOGE") else None
+            ),
+            launch_height=100,
+        )
+        pool_spk = eng.wallet.script_pubkey()
+        prev_pool_tok = pps.build_unsigned_tx([("e2" * 32, 0)], [(1_000_000, pool_spk), (2_000_000, pool_spk), (9_000_000, pool_spk)])
+        prev_pool_tok_txid = d.sha256d(prev_pool_tok)[::-1].hex()
+
+        class MockTdeTok1:
+            def get(self, path, timeout=8.0):
+                if f"/wallet/{miner_addr}/spendable-utxos" in path:
+                    return {"utxos": [{"txid": prev_miner_txid, "vout": 0, "satoshis": 50_000_000}]}
+                if f"/wallet/{eng.wallet.address}/spendable-utxos" in path:
+                    return {"utxos": [
+                        {"txid": prev_pool_tok_txid, "vout": 0, "satoshis": 1_000_000},  # token #1 UTXO
+                        {"txid": prev_pool_tok_txid, "vout": 1, "satoshis": 2_000_000},  # LP #1 UTXO (must be excluded from plain!)
+                        {"txid": prev_pool_tok_txid, "vout": 2, "satoshis": 9_000_000},  # true plain DOGE UTXO
+                    ]}
+                if f"/dogepow/address/{eng.wallet.address}" in path:
+                    return {
+                        "coins": [],
+                        "tokens": [{"id": 1, "ticker": "DOGE", "divisibility": 8, "balance": str(100 * 10**8),
+                                    "coins": [{"outpoint": f"{prev_pool_tok_txid}:0", "amount": str(100 * 10**8)}]}],
+                        "lp": [{"tokenId": 1, "ticker": "DOGE", "balance": "999999",
+                                "coins": [{"outpoint": f"{prev_pool_tok_txid}:1", "amount": "999999"}]}],
+                    }
+                return {"coins": [], "tokens": [], "lp": []}
+
+        eng.tde = MockTdeTok1()
+        try:
+            # 1. Verify _pool_utxos() finds token #1 UTXO and excludes BOTH token #1 and LP #1 from plain DOGE
+            plain, by_tok = eng._pool_utxos()
+            self.assertEqual([u["outpoint"] for u in plain], [f"{prev_pool_tok_txid}:2"])
+            self.assertEqual([u["outpoint"] for u in by_tok.get(1, [])], [f"{prev_pool_tok_txid}:0"])
+
+            # 2. Mine a real valid token_id=1 share (domain-separated "dogepow-token" | u32_le(1) | preimage)
+            en1 = bytes.fromhex("00000001")
+            en2 = bytes.fromhex("00000002")
+            root = d.token_merkle_root(1, "mainnet", d.SCRIPT_P2PKH, eng.wallet.hash160, en1, en2)
+            prev_int = bytes.fromhex(self.anchor_hash)[::-1]
+            bits = d.target_to_bits(tok_full_target)
+            easy_target = (1 << 252) - 1  # easy share target for instant deterministic test
+            nonce = 0
+            while True:
+                hdr = struct.pack("<I32s32sIII", d.VERSION_BASE, prev_int, root, self.anchor_time, bits, nonce)
+                if int.from_bytes(d.sha256d(hdr), "little") <= easy_target:
+                    break
+                nonce += 1
+            res = eng.verify_and_record_share(
+                address=miner_addr, token_id=1, anchor_height=self.anchor_height, anchor_hash=self.anchor_hash, anchor_time=self.anchor_time,
+                version=d.VERSION_BASE, ntime=self.anchor_time, en1=en1, en2=en2, nonce=nonce, bits=bits,
+                share_target=easy_target, source="browser",
+            )
+            self.assertTrue(res["accepted"])
+
+            # Credit 10 DOGE so miner exceeds min_payout (1 DOGE)
+            eng.store.record_share(
+                work_hash="aa" * 32, address=miner_addr, token_id=1, ticker="DOGE", divisibility=8,
+                anchor_height=self.anchor_height, share_target=tok_share_target, full_target=tok_full_target,
+                reward=100 * 10**8, credit=10 * 10**8, is_solution=False, source="stratum",
+            )
+
+            # 3. Prepare & finalize 2-party PSBT withdrawal for token_id=1 (TOKEN_EDICT 0x06 + POINTER(2) + 0.03 DOGE gas)
+            prep = asyncio.run(eng.prepare_withdraw(miner_addr, 1))
+            self.assertEqual(prep["tokenId"], 1)
+            self.assertEqual(prep["ticker"], "DOGE")
+            self.assertEqual(int(prep["amount"]), 10 * 10**8)
+
+            # Sign miner's input (index 1) with SIGHASH_ALL
+            r_row = eng.store.get_reservation(prep["reservationId"])
+            meta = r_row["meta"]
+            outs = [(int(v), bytes.fromhex(s)) for v, s in meta["outputs"]]
+            # Verify OP_RETURN contains SEC_TOKEN_EDICT (0x06) and SEC_POINTER (0x03)
+            op_ret = outs[0][1]
+            self.assertIn(b"DPW", op_ret)
+            self.assertIn(bytes([d.SEC_TOKEN_EDICT]), op_ret)
+            self.assertIn(bytes([d.SEC_POINTER, 2]), op_ret)
+
+            all_in = (
+                [(u["txid"], int(u["vout"]), pool_spk) for u in meta["pool_inputs"]]
+                + [(u["txid"], int(u["vout"]), miner_spk) for u in meta["miner_inputs"]]
+            )
+            sh = pps.legacy_sighash_all(all_in, outs, 1)
+            sig = pps.sign_ecdsa_der(miner_priv, sh) + bytes([1])
+            raw_psbt = (
+                bytes.fromhex("70736274ff")
+                + pps._psbt_kv(bytes([0]), bytes.fromhex(r_row["unsigned_tx_hex"])) + bytes([0])
+                + bytes([0])  # input 0 (pool, unsigned)
+                + pps._psbt_kv(bytes([2]) + miner_pub, sig) + bytes([0])  # input 1 (miner signed)
+                + (bytes([0]) * len(outs))
+            )
+            fin = asyncio.run(eng.finalize_withdraw(prep["reservationId"], raw_psbt.hex()))
+            self.assertTrue(fin["ok"])
+            self.assertEqual(len(sent_txs), 1)
+        finally:
+            eng.store.conn.close()
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

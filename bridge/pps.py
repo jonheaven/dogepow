@@ -1438,6 +1438,12 @@ class PpsEngine:
                     outpoint_tokens.setdefault(op, set()).add(tid)
                     if op not in self._spent_outpoints and op not in reserved_ops:
                         by_tok.setdefault(tid, []).append({"txid": txid, "vout": int(vout_s), "amount": amt, "satoshis": int(c.get("coinValue", DUST_KOINU)), "outpoint": op})
+        # LP outpoints must never be treated as plain DOGE fee inputs
+        for lp in (dp.get("lp") or dp.get("lpPositions") or []):
+            for c in (lp.get("coins") or []):
+                op = c.get("outpoint") or (f"{c['txid']}:{c['vout']}" if "txid" in c else None)
+                if op and int(c.get("amount", 0)) > 0:
+                    asset_outpoints.add(op)
         # Tag multi-asset UTXOs and sort single-asset UTXOs first
         for tid, lst in by_tok.items():
             for u in lst:

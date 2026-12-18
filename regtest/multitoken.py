@@ -264,47 +264,49 @@ check((ev.get(sw["poor"], {}).get("swaps") or [{}])[0].get("reason") == "not eno
 check(ix.tok_bal[1].get(sw["slip"] + ":1") == 30 * W and (t_ted + ":2") not in ix.tok_bal[1], "slippage failure leaves the DOGE input untouched: all 30 DOGE go to the first plain output")
 
 # ---------- POOL_ADD / POOL_REMOVE ----------
-# open a pool for HALF by POOL_ADD before mint-out, using HALF from half claims and WORK
+# Early POOL_ADD before mint-out MUST be rejected so nobody can drain the deploy_cost WORK lock
 half_coin = tc["half1"] + ":1"
 add_src_work = t_dep["HALF"] + ":1"   # change from HALF deploy
 pa = {}
-pa["open"] = ch.tx([half_coin, add_src_work, ch.coin()], [(0, opret(d.pool_add_section(4, 100 * W, 500_000_000 * W, 0, 1))), PLAIN(A)], "open HALF pool")
+pa["early"] = ch.tx([half_coin, add_src_work, ch.coin()], [(0, opret(d.pool_add_section(4, 100 * W, 500_000_000 * W, 0, 1))), PLAIN(A)], "early POOL_ADD on HALF refused")
 ch.mine(1)
 ix = replay()
 ev = {e.get("txid"): e for e in ix.events if "txid" in e}
-r = (ev.get(pa["open"], {}).get("pool_adds") or [{}])[0]
-exp_lp = math.isqrt(100 * W * 500_000_000 * W)
-check(r.get("ok") and r.get("opened") and r.get("lp") == exp_lp, "POOL_ADD opens the HALF pool with isqrt(work*token) LP")
-check(ix.lp_bal.get(4, {}).get(pa["open"] + ":1") == exp_lp, "LP shares sit on output 1 (UTXO-based)")
-# proportional add with excess token refunded
-lp_coin = pa["open"] + ":1"
-half2 = tc["half2"] + ":1"
-# WORK source: swap output? use deploy change of DOGE
-pa["prop"] = ch.tx([t_dep["DOGE"] + ":1", half2, ch.coin()], [(0, opret(d.pool_add_section(4, 10 * W, 500_000_000 * W, 0, 1), bytes([d.SEC_POINTER]) + d.varint(2))), PLAIN(A), PLAIN(Bs)], "proportional add")
+r = (ev.get(pa["early"], {}).get("pool_adds") or [{}])[0]
+check(not r.get("ok") and r.get("reason") == "pool opens at mint-out", "early POOL_ADD before mint-out is rejected (deploy lock protected)")
+check(not ix.tokens[4]["pool_open"] and ix.tokens[4]["pool_work"] == 50 * W and ix.tokens[4]["lp_total"] == 0, "HALF deploy lock (50 WORK) stays untouched")
+
+# Add liquidity proportionally to the auto-opened DOGE pool (token 1), with excess DOGE refunded via POINTER(2)
+doge_res_w_before = ix.tokens[1]["pool_work"]
+doge_res_t_before = ix.tokens[1]["pool_token"]
+doge_lp_before = ix.tokens[1]["lp_total"]
+pa["prop"] = ch.tx([t_dep["DOGE"] + ":1", sw["slip"] + ":1", ch.coin()], [(0, opret(d.pool_add_section(1, 10 * W, 30 * W, 0, 1), bytes([d.SEC_POINTER]) + d.varint(2))), PLAIN(A), PLAIN(Bs)], "proportional add to DOGE pool")
 ch.mine(1)
 ix = replay()
 ev = {e.get("txid"): e for e in ix.events if "txid" in e}
 r = (ev.get(pa["prop"], {}).get("pool_adds") or [{}])[0]
-# HALF pool has 50 WORK (deploy lock) + 100 WORK (open) = 150 WORK and 500_000_000 HALF -> 10 WORK matches 10/150
-exp_prop_tok = (10 * W * (500_000_000 * W)) // (150 * W)
-check(r.get("ok") and not r.get("opened") and r.get("used_work") == 10 * W and abs(r.get("used_token", 0) - exp_prop_tok) <= 10**6, f"proportional add uses 10 WORK and the matching HALF ({r.get('used_token')})")
-check(ix.tok_bal[4].get(pa["prop"] + ":2") == 500_000_000 * W - r.get("used_token", 0), "excess HALF refunded by pointer to output 2")
-# remove half the LP
-lp_have = ix.lp_bal[4].get(lp_coin)
-pr = ch.tx([lp_coin, ch.coin()], [(0, opret(d.pool_remove_section(4, lp_have // 2, 0, 0, 1))), PLAIN(A)], "remove half LP")
-pr_bad = ch.tx([pa["prop"] + ":1", ch.coin()], [(0, opret(d.pool_remove_section(4, 10**15, 0, 0, 1))), PLAIN(A)], "remove too much LP")
+exp_lp = min((10 * W * doge_lp_before) // doge_res_w_before, (30 * W * doge_lp_before) // doge_res_t_before)
+check(r.get("ok") and not r.get("opened") and r.get("lp") == exp_lp and r.get("used_work") > 0 and r.get("used_token") > 0, f"proportional POOL_ADD on open DOGE pool mints {exp_lp} LP")
+check(ix.lp_bal.get(1, {}).get(pa["prop"] + ":1") == exp_lp, "LP shares sit on output 1 (UTXO-based)")
+check(ix.tok_bal[1].get(pa["prop"] + ":2", 0) == 30 * W - r.get("used_token", 0), "excess DOGE refunded by pointer to output 2")
+# remove half the user's LP
+lp_coin = pa["prop"] + ":1"
+lp_have = ix.lp_bal[1].get(lp_coin)
+pr = ch.tx([lp_coin, ch.coin()], [(0, opret(d.pool_remove_section(1, lp_have // 2, 0, 0, 1), bytes([d.SEC_POINTER]) + d.varint(2))), PLAIN(A), PLAIN(A)], "remove half user LP")
+pr_bad = ch.tx([ch.coin()], [(0, opret(d.pool_remove_section(1, 10**15, 0, 0, 1))), PLAIN(A)], "remove too much LP")
 ch.mine(1)
 ix = replay()
 ev = {e.get("txid"): e for e in ix.events if "txid" in e}
 r = (ev.get(pr, {}).get("pool_removes") or [{}])[0]
-check(r.get("ok") and r.get("work_out", 0) > 0 and r.get("token_out", 0) > 0, "POOL_REMOVE returns WORK and HALF pro rata")
-check(ix.balances.get(pr + ":1") == r.get("work_out", 0) + (6 * R - 50 * W - 100 * W) and ix.tok_bal[4].get(pr + ":1") == r.get("token_out", 0) + 500_000_000 * W, "removed amounts credited to output 1")
+check(r.get("ok") and r.get("work_out", 0) > 0 and r.get("token_out", 0) > 0, "POOL_REMOVE returns WORK and DOGE pro rata")
+check(ix.balances.get(pr + ":1") == r.get("work_out", 0) and ix.tok_bal[1].get(pr + ":1") == r.get("token_out", 0), "removed amounts credited to output 1")
+check(ix.lp_bal[1].get(pr + ":2") == lp_have - (lp_have // 2), "remaining LP routed to pointer output 2")
 check((ev.get(pr_bad, {}).get("pool_removes") or [{}])[0].get("reason") == "not enough LP", "removing more LP than held refused")
 # LP moves with the coin when there is no message
-mv = ch.tx([pr_bad + ":1"], [PLAIN(C)], "LP moves")
+mv = ch.tx([pr + ":2"], [PLAIN(C)], "LP moves")
 ch.mine(1)
 ix = replay()
-check(ix.lp_bal[4].get(mv + ":0", 0) > 0, "LP shares follow the coin to the first plain output")
+check(ix.lp_bal[1].get(mv + ":0", 0) == lp_have - (lp_have // 2), "LP shares follow the coin to the first plain output")
 
 # ---------- malformed and adversarial messages ----------
 bad = {}
@@ -350,28 +352,25 @@ sizes = {
 for k, v in sizes.items():
     check(v <= 80, f"largest {k} payload is {v} bytes")
 
-# ---------- pool closing rules ----------
+# ---------- protocol-locked liquidity protection ----------
 ix = replay()
-half_lp_coins = [op for op, v in ix.lp_bal.get(4, {}).items() if v]
-half_lp_sum = sum(ix.lp_bal[4][op] for op in half_lp_coins)
-check(half_lp_sum == ix.tokens[4]["lp_total"] and ix.tokens[4]["locked_lp"] == 0, "user-opened HALF pool: every LP share is held by users")
-check(ix.tokens[1]["lp_total"] == ix.tokens[1]["locked_lp"] and not ix.lp_bal.get(1), "auto-opened DOGE pool: all LP is protocol-locked, no user holds any")
-res_w, res_t = ix.tokens[4]["pool_work"], ix.tokens[4]["pool_token"]
-pr_all = ch.tx(half_lp_coins + [ch.coin()], [(0, opret(d.pool_remove_section(4, half_lp_sum, 0, 0, 1))), PLAIN(A)], "remove all HALF LP")
-pr_locked = ch.tx([ch.coin()], [(0, opret(d.pool_remove_section(1, 1, 0, 0, 1))), PLAIN(A)], "remove from protocol-locked DOGE pool")
+doge_user_lp_coins = [op for op, v in ix.lp_bal.get(1, {}).items() if v]
+doge_user_lp_sum = sum(ix.lp_bal[1][op] for op in doge_user_lp_coins)
+check(doge_user_lp_sum > 0 and ix.tokens[1]["lp_total"] == ix.tokens[1]["locked_lp"] + doge_user_lp_sum, "DOGE pool total LP = locked_lp + user LP")
+pr_all = ch.tx(doge_user_lp_coins + [ch.coin()], [(0, opret(d.pool_remove_section(1, doge_user_lp_sum, 0, 0, 1))), PLAIN(A)], "remove all user DOGE LP")
+pr_locked = ch.tx([ch.coin()], [(0, opret(d.pool_remove_section(1, 1, 0, 0, 1))), PLAIN(A)], "remove protocol-locked DOGE LP")
 ch.mine(1)
 ix = replay()
 ev = {e.get("txid"): e for e in ix.events if "txid" in e}
 r = (ev.get(pr_all, {}).get("pool_removes") or [{}])[0]
-check(r.get("ok") and r.get("work_out") == res_w and r.get("token_out") == res_t, "removing every LP share returns the exact reserves")
-check(not ix.tokens[4]["pool_open"] and ix.tokens[4]["lp_total"] == 0 and ix.tokens[4]["pool_work"] == 0 and ix.tokens[4]["pool_token"] == 0, "user-opened pool closes when all LP is burned")
+check(r.get("ok") and r.get("work_out", 0) > 0 and r.get("token_out", 0) > 0, "user can remove 100% of their own LP")
 check((ev.get(pr_locked, {}).get("pool_removes") or [{}])[0].get("reason") == "not enough LP", "protocol-locked DOGE liquidity cannot be removed")
-check(ix.tokens[1]["pool_open"] and ix.tokens[1]["lp_total"] == ix.tokens[1]["locked_lp"], "the auto-opened DOGE pool stays open with its locked liquidity")
-sw_closed2 = ch.tx([ch.coin()], [(0, opret(d.swap_section(4, 0, 1 * W, 0, 1))), PLAIN(A)], "swap on closed HALF pool")
+check(ix.tokens[1]["pool_open"] and ix.tokens[1]["lp_total"] == ix.tokens[1]["locked_lp"] and not ix.lp_bal.get(1), "auto-opened DOGE pool stays open with its locked liquidity intact")
+sw_closed2 = ch.tx([ch.coin()], [(0, opret(d.swap_section(4, 0, 1 * W, 0, 1))), PLAIN(A)], "swap on unopened HALF pool")
 ch.mine(1)
 ix = replay()
 ev = {e.get("txid"): e for e in ix.events if "txid" in e}
-check((ev.get(sw_closed2, {}).get("swaps") or [{}])[0].get("reason") == "pool not open", "swap on the closed HALF pool refused")
+check((ev.get(sw_closed2, {}).get("swaps") or [{}])[0].get("reason") == "pool not open", "swap on the unopened HALF pool refused")
 
 # ---------- vectors ----------
 def result(ix):

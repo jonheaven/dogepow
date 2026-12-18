@@ -11,7 +11,7 @@ found before it can be claimed.
 | `reference/` | Python reference: header and claim encoding (`dogepow.py`), the worked example (`example.py`), and the reference indexer (`indexer.py`) |
 | `bridge/` | Stratum v1 bridge (a pool front end) for Bitaxe and other miners (`bridge.py`), a CPU test miner, and a claim checker |
 | `regtest/` | End-to-end test on a private regtest chain (`e2e.py`) and the fixture export for the Rust indexer's tests |
-| `pool/` | How the public pool (`pool.doginals.store:3334`) is hosted: relay VPS, SSH tunnel, Windows installer |
+| `pool/` | How the public pool (`pool.dpaymarket.xyz:3334`) is hosted: relay VPS, SSH tunnel, Windows installer |
 
 The Rust indexer is in [thedoginalsexplorer/indexers](https://github.com/thedoginalsexplorer/indexers)
 (`crates/indexer/src/dogepow`), checked event for event against `reference/indexer.py`.

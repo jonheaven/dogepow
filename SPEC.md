@@ -206,7 +206,7 @@ the username.
   - Claim outputs: `[0]` the OP_RETURN with `out = 1`; `[1]` 0.01 DOGE to the miner's script (Dogecoin Core wallets refuse smaller outputs); `[2]…` change.
   - With `--broadcast` a bridge can instead claim straight away and pay from its own coins.
   - Nobody but the miner can take the reward: output 1 is fixed by the work.
-- **The public pool:** `stratum+tcp://pool.doginals.store:3334` (also `pool.thedoginalsexplorer.com:3334`)
+- **The public pool:** `stratum+tcp://pool.dpaymarket.xyz:3334` (also `pool.doginals.store:3334`)
   runs this bridge without `--broadcast` and takes no fee. Its solutions are claimed from each miner's own
   wallet on DPAYMARKET (`doginals.store/dogepow`), which pays the network fee from that wallet. See
   `pool/` for how it is hosted.
@@ -418,7 +418,7 @@ reserve, and `amount_out` is credited to `output`.
 
 ### 13.2 POOL_ADD (`0x08`)
 
-Rejected when the token does not exist or the unallocated WORK or token is below `work_in` or `token_in`.
+Rejected when the token does not exist, the unallocated WORK or token is below `work_in` or `token_in`, or the pool has not auto-opened at mint-out yet (`pool opens at mint-out`, protecting the locked deploy WORK and `claim_work`).
 
 - **Pool not open and `lp_total = 0`** (never opened, or every share burned): the pool opens with
   `work_in` and `token_in`, on top of any dust left in the reserves. `lp = isqrt(work_in × token_in)`.

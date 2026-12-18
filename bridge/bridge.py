@@ -685,6 +685,8 @@ class Client:
         # next job, so shares on older jobs are judged by the difficulty they were mined at
         self.job_diff = {}
         self.job_bits = {}
+        self.vardiff_jobs = {}
+        self.vd_seq = 0
         self.submitted = False  # a share came in: the miner can no longer choose its own difficulty
         self.stats_addr = None  # the address as the miner typed it, and its worker in the pool statistics
         self.worker = None
@@ -832,7 +834,7 @@ class Client:
             return
         self.submitted = True
         _, jid, en2_hex, ntime_hex, nonce_hex = p[:5]
-        job = b.jobs.get(jid)
+        job = b.jobs.get(jid) or self.vardiff_jobs.get(jid)
         if not job:
             b.stats["rejected"] += 1
             b.pool.reject(self.stats_addr, self.worker)
@@ -948,6 +950,14 @@ class Client:
             if want > self.diff * 2 or want < self.diff / 2:
                 self.set_difficulty(round(want, 8))
                 self.window = []
+                if self.b.current is not None:
+                    self.vd_seq += 1
+                    cur = self.b.current
+                    vd_job = Job(f"{cur.id}v{self.vd_seq}", cur.height, cur.prev_internal[::-1].hex(), cur.time, cur.bits)
+                    self.vardiff_jobs[vd_job.id] = vd_job
+                    while len(self.vardiff_jobs) > 4:
+                        self.vardiff_jobs.pop(next(iter(self.vardiff_jobs)), None)
+                    self.notify(vd_job, clean=False)
 
 
 async def main():
