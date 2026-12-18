@@ -516,5 +516,128 @@ class TestPps(unittest.TestCase):
         finally:
             eng.store.conn.close()
 
+
+    def test_concurrent_pending_claim_and_base64_psbt_and_rate_limit(self):
+        """Regression: second concurrent pending-claim sponsor must not double-broadcast; base64 PSBTs decode; anti-griefing rate limit."""
+        import base64
+        miner1_priv = 0x5555555555555555555555555555555555555555555555555555555555555555
+        miner1_pub = pps.privkey_to_compressed_pubkey(miner1_priv)
+        miner1_h160 = pps.hash160(miner1_pub)
+        miner1_addr = pps.encode_address(d.SCRIPT_P2PKH, miner1_h160, "mainnet")
+        miner1_spk = pps.payout_script(d.SCRIPT_P2PKH, miner1_h160)
+
+        miner2_priv = 0x6666666666666666666666666666666666666666666666666666666666666666
+        miner2_pub = pps.privkey_to_compressed_pubkey(miner2_priv)
+        miner2_h160 = pps.hash160(miner2_pub)
+        miner2_addr = pps.encode_address(d.SCRIPT_P2PKH, miner2_h160, "mainnet")
+        miner2_spk = pps.payout_script(d.SCRIPT_P2PKH, miner2_h160)
+
+        prev_m1 = pps.build_unsigned_tx([("a1" * 32, 0)], [(50_000_000, miner1_spk), (50_000_000, miner1_spk)])
+        prev_m1_txid = d.sha256d(prev_m1)[::-1].hex()
+        prev_m2 = pps.build_unsigned_tx([("b2" * 32, 0)], [(50_000_000, miner2_spk)])
+        prev_m2_txid = d.sha256d(prev_m2)[::-1].hex()
+        prev_pool = b""
+        prev_pool_txid = ""
+
+        sent_txs = []
+
+        def fake_rpc(method, *params):
+            if method == "getrawtransaction":
+                txid = params[0]
+                if txid == prev_m1_txid:
+                    return prev_m1.hex()
+                if txid == prev_m2_txid:
+                    return prev_m2.hex()
+                if txid == prev_pool_txid:
+                    return prev_pool.hex()
+                raise RuntimeError("unknown txid " + txid)
+            if method == "sendrawtransaction":
+                sent_txs.append(params[0])
+                return d.sha256d(bytes.fromhex(params[0]))[::-1].hex()
+            raise RuntimeError("unexpected rpc " + method)
+
+        class MockTde:
+            def __init__(self, pool_addr):
+                self.pool_addr = pool_addr
+            def get(self, path, timeout=8.0):
+                if f"/wallet/{miner1_addr}/spendable-utxos" in path:
+                    return {"utxos": [{"txid": prev_m1_txid, "vout": 0, "satoshis": 50_000_000}, {"txid": prev_m1_txid, "vout": 1, "satoshis": 50_000_000}]}
+                if f"/wallet/{miner2_addr}/spendable-utxos" in path:
+                    return {"utxos": [{"txid": prev_m2_txid, "vout": 0, "satoshis": 50_000_000}]}
+                if f"/wallet/{self.pool_addr}/spendable-utxos" in path:
+                    return {"utxos": [{"txid": prev_pool_txid, "vout": 0, "satoshis": 1_000_000}]}
+                if f"/dogepow/address/{self.pool_addr}" in path:
+                    return {"coins": [{"outpoint": f"{prev_pool_txid}:0", "amount": str(50 * 10**8), "coinValue": 1_000_000}], "tokens": []}
+                return {"coins": [], "tokens": []}
+
+        eng = pps.PpsEngine(
+            network="mainnet",
+            wallet_path=os.path.join(self.tmp.name, "w_conc.json"),
+            db_path=os.path.join(self.tmp.name, "d_conc.db"),
+            node_call=fake_rpc,
+            get_tip=lambda: {"height": self.anchor_height, "hash": self.anchor_hash, "time": self.anchor_time},
+            get_token_info=lambda ref: {"token_id": 0, "ticker": "WORK", "divisibility": 8, "reward": 100 * 10**8, "per_claim": 100 * 10**8, "full_target": self.work_full_target, "bits": d.target_to_bits(self.work_full_target), "claim_work": 0, "minted_out": False} if str(ref).upper() in ("0", "WORK") else None,
+            launch_height=100,
+        )
+        prev_pool = pps.build_unsigned_tx([("c3" * 32, 0)], [(1_000_000, eng.wallet.script_pubkey())])
+        prev_pool_txid = d.sha256d(prev_pool)[::-1].hex()
+        eng.tde = MockTde(eng.wallet.address)
+        try:
+            # Queue one pending pool solution
+            op_ret = d.op_return(d.claim_section(1, d.VERSION_BASE, self.anchor_height, self.anchor_time, bytes.fromhex("00000001"), bytes.fromhex("00000002"), 42))
+            eng.store.record_share(
+                work_hash="ff" * 32,
+                address=miner1_addr,
+                token_id=0,
+                ticker="WORK",
+                divisibility=8,
+                anchor_height=self.anchor_height,
+                share_target=self.work_share_target,
+                full_target=self.work_full_target,
+                reward=100 * 10**8,
+                credit=5 * 10**8,
+                is_solution=True,
+                source="browser",
+                solution_payload={"op_return_hex": op_ret.hex()},
+                claim_by_height=self.anchor_height + 1000,
+            )
+
+            # Both miners prepare the same pending block concurrently
+            p1 = asyncio.run(eng.prepare_pending_claim(miner1_addr))
+            p2 = asyncio.run(eng.prepare_pending_claim(miner2_addr))
+            self.assertEqual(p1["solutionId"], p2["solutionId"])
+
+            # Helper to sign a single-input claim PSBT and return base64
+            def sign_claim_b64(prep_id, priv, pub, spk, prev_tx):
+                prep = eng._claim_preps[prep_id]
+                inp = prep["inputs"][0]
+                sh = pps.legacy_sighash_all([(inp["txid"], inp["vout"], spk)], prep["outputs"], 0)
+                sig = pps.sign_ecdsa_der(priv, sh) + bytes([1])
+                raw_psbt = bytes.fromhex("70736274ff") + pps._psbt_kv(bytes([0]), bytes.fromhex(prep["unsigned_tx_hex"])) + bytes([0]) + pps._psbt_kv(bytes([2]) + pub, sig) + bytes([0]) + (bytes([0]) * len(prep["outputs"]))
+                return base64.b64encode(raw_psbt).decode("ascii")
+
+            b64_1 = sign_claim_b64(p1["prepId"], miner1_priv, miner1_pub, miner1_spk, prev_m1)
+            b64_2 = sign_claim_b64(p2["prepId"], miner2_priv, miner2_pub, miner2_spk, prev_m2)
+
+            # Miner 1 submits via base64 PSBT -> succeeds!
+            r1 = asyncio.run(eng.submit_pending_claim(p1["prepId"], b64_1))
+            self.assertTrue(r1["ok"])
+            self.assertEqual(len(sent_txs), 1)
+
+            # Miner 2 submits right after -> rejected WITHOUT broadcasting!
+            with self.assertRaisesRegex(RuntimeError, "already broadcast"):
+                asyncio.run(eng.submit_pending_claim(p2["prepId"], b64_2))
+            self.assertEqual(len(sent_txs), 1)
+
+            # Anti-griefing: 3 uncompleted prepares in 120s allowed, 4th rejected
+            self.assertEqual(pps.PPS_RESERVATION_TTL_SEC, 90)
+            for _ in range(pps.PPS_PREPARE_MAX_PER_WINDOW):
+                w = asyncio.run(eng.prepare_withdraw(miner1_addr, 0))
+                asyncio.run(eng.cancel_withdraw(w["reservationId"], miner1_addr))
+            with self.assertRaisesRegex(RuntimeError, "Too many withdrawal attempts"):
+                asyncio.run(eng.prepare_withdraw(miner1_addr, 0))
+        finally:
+            eng.store.conn.close()
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

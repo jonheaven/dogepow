@@ -7,6 +7,7 @@ tokens (token_id > 0) across Stratum (hardware/ASIC) and browser/phone mining, w
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -32,7 +33,10 @@ PPS_FEE_PERCENT = 2
 DUST_KOINU = 1_000_000  # 0.01 DOGE output for DogePoW assets
 DEFAULT_FEE_KOINU = 1_000_000  # 0.01 DOGE conservative tx fee (~1 DOGE/kB min relay on Dogecoin)
 PPS_WITHDRAW_GAS_KOINU = int(os.environ.get('DOGEPOW_PPS_WITHDRAW_GAS_KOINU', '3000000'))  # 0.03 DOGE self-sustaining claim-gas contribution
-PPS_RESERVATION_TTL_SEC = 300  # 5 minutes for miner to sign & finalize a prepared withdrawal
+PPS_RESERVATION_TTL_SEC = 90  # 90 seconds for miner to sign & finalize a prepared withdrawal
+PPS_PREPARE_WINDOW_SEC = 120  # anti-griefing window for repeated prepare_withdraw calls
+PPS_PREPARE_MAX_PER_WINDOW = 3  # max uncompleted prepares per address in window
+PPS_CANCEL_COOLDOWN_SEC = 10  # cooldown after cancelling before re-preparing
 DEFAULT_WALLET_PATH = (
     r"C:\ProgramData\dogepow-pool\pps-wallet.json"
     if os.name == "nt"
@@ -424,6 +428,14 @@ def build_psbt(
     # Output maps
     parts.append(b"\x00" * n_out)
     return b"".join(parts)
+
+
+def _decode_psbt_str(raw: str) -> bytes:
+    """Decode a PSBT string encoded as either hex or base64 (e.g. cHNidP8...)."""
+    s = raw.strip()
+    if s.startswith("cHNidP8"):
+        return base64.b64decode(s, validate=True)
+    return bytes.fromhex(s)
 
 
 def parse_psbt(psbt_bytes: bytes) -> tuple[bytes, list[dict[str, Any]]]:
@@ -1053,6 +1065,24 @@ class PpsStore:
             for r in rows
         ]
 
+    def get_solution(self, sol_id: int) -> dict | None:
+        r = self.conn.execute(
+            "SELECT id, work_hash, token_id, ticker, anchor_height, claim_by_height, status, claim_txid FROM pps_pool_solutions WHERE id = ?",
+            (sol_id,),
+        ).fetchone()
+        if not r:
+            return None
+        return {
+            "id": int(r["id"]),
+            "work_hash": str(r["work_hash"]),
+            "token_id": int(r["token_id"]),
+            "ticker": str(r["ticker"]),
+            "anchor_height": int(r["anchor_height"]),
+            "claim_by_height": int(r["claim_by_height"]),
+            "status": str(r["status"]),
+            "claim_txid": r["claim_txid"],
+        }
+
     def mark_solution(self, sol_id: int, status: str, claim_txid: str | None = None, error: str | None = None) -> None:
         now = int(time.time())
         self.conn.execute(
@@ -1152,6 +1182,8 @@ class PpsEngine:
         self._spent_outpoints: dict[str, float] = {}  # outpoint -> monotonic spend time (prevents mempool double-spend)
         self.withdraw_gas_koinu: int = PPS_WITHDRAW_GAS_KOINU
         self._claim_preps: dict[str, dict[str, Any]] = {}  # prep_id -> prepared sponsored claim
+        self._prepare_history: dict[str, list[float]] = {}  # address -> recent prepare timestamps
+        self._cancel_cooldown: dict[str, float] = {}  # address -> last cancel timestamp
 
     def _anchor_window(self) -> int:
         return ref.PARAMS.get(self.network, ref.PARAMS["mainnet"])["anchor_window"]
@@ -1565,6 +1597,11 @@ class PpsEngine:
 
         async with self._payout_lock:
             self.cleanup_expired_reservations()
+            now_m = time.monotonic()
+            hist = [t for t in self._prepare_history.get(address, []) if now_m - t < PPS_PREPARE_WINDOW_SEC]
+            self._prepare_history[address] = hist
+            if len(hist) >= PPS_PREPARE_MAX_PER_WINDOW:
+                raise RuntimeError("Too many withdrawal attempts in a short time — please wait a minute and try again.")
             payout_id, amount, ticker, divisibility = self.store.begin_withdrawal(
                 address, token_id, min_payout, requested_amount
             )
@@ -1666,6 +1703,7 @@ class PpsEngine:
                     "miner_h160": h160.hex(),
                     "miner_spk": dest_spk.hex(),
                 }
+                self._prepare_history.setdefault(address, []).append(time.monotonic())
                 self.store.create_reservation(
                     res_id=res_id,
                     payout_id=payout_id,
@@ -1716,7 +1754,7 @@ class PpsEngine:
                 raise RuntimeError("Withdrawal reservation expired — please start the withdrawal again.")
 
             try:
-                psbt_bytes = bytes.fromhex(signed_psbt_hex.strip())
+                psbt_bytes = _decode_psbt_str(signed_psbt_hex)
                 parsed_unsigned, input_maps = parse_psbt(psbt_bytes)
             except Exception as ex:
                 raise ValueError(f"Invalid signed PSBT: {ex}") from ex
@@ -1770,6 +1808,8 @@ class PpsEngine:
             self._mark_spent(pool_inputs + miner_inputs)
             self.store.complete_withdrawal(res["payout_id"], txid)
             self.store.mark_reservation_status(reservation_id, "completed")
+            self._prepare_history.pop(res["address"], None)
+            self._cancel_cooldown.pop(res["address"], None)
             return {
                 "ok": True,
                 "payoutId": res["payout_id"],
@@ -1791,6 +1831,7 @@ class PpsEngine:
                 res["payout_id"], res["address"], res["token_id"], res["amount"], "Cancelled by user"
             )
             self.store.mark_reservation_status(reservation_id, "cancelled")
+            self._cancel_cooldown[address] = time.monotonic()
             return {"ok": True, "cancelled": True}
 
     def list_pending_claims(self, token_id: int | None = None) -> dict:
@@ -1902,45 +1943,50 @@ class PpsEngine:
     async def submit_pending_claim(self, prep_id: str, signed_psbt_hex: str) -> dict:
         if not prep_id or not signed_psbt_hex:
             raise ValueError("prepId and psbtHex are required")
-        self.cleanup_expired_reservations()
-        prep = self._claim_preps.get(prep_id)
-        if not prep:
-            raise ValueError("Pending claim preparation not found or expired")
-        try:
-            parsed_unsigned, input_maps = parse_psbt(bytes.fromhex(signed_psbt_hex.strip()))
-        except Exception as ex:
-            raise ValueError(f"Invalid signed PSBT: {ex}") from ex
-        if parsed_unsigned.hex() != prep["unsigned_tx_hex"]:
-            raise ValueError("Signed PSBT does not match prepared claim transaction")
+        async with self._payout_lock:
+            self.cleanup_expired_reservations()
+            prep = self._claim_preps.get(prep_id)
+            if not prep:
+                raise ValueError("Pending claim preparation not found or expired")
+            sol = self.store.get_solution(prep["solution_id"])
+            if not sol or sol["status"] != "queued":
+                self._claim_preps.pop(prep_id, None)
+                raise RuntimeError("This pending pool block was already broadcast by another miner — your DOGE was not spent.")
+            try:
+                parsed_unsigned, input_maps = parse_psbt(_decode_psbt_str(signed_psbt_hex))
+            except Exception as ex:
+                raise ValueError(f"Invalid signed PSBT: {ex}") from ex
+            if parsed_unsigned.hex() != prep["unsigned_tx_hex"]:
+                raise ValueError("Signed PSBT does not match prepared claim transaction")
 
-        sel = prep["inputs"]
-        outputs = prep["outputs"]
-        miner_spk = prep["miner_spk"]
-        miner_h160 = prep["miner_h160"]
-        all_inputs = [(u["txid"], int(u["vout"]), miner_spk) for u in sel]
-        if len(input_maps) != len(all_inputs):
-            raise ValueError("PSBT input count mismatch")
+            sel = prep["inputs"]
+            outputs = prep["outputs"]
+            miner_spk = prep["miner_spk"]
+            miner_h160 = prep["miner_h160"]
+            all_inputs = [(u["txid"], int(u["vout"]), miner_spk) for u in sel]
+            if len(input_maps) != len(all_inputs):
+                raise ValueError("PSBT input count mismatch")
 
-        script_sigs: list[bytes] = []
-        for i in range(len(all_inputs)):
-            sig, pub = extract_p2pkh_sig(input_maps[i], miner_h160)
-            sh = legacy_sighash_all(all_inputs, outputs, i)
-            if not verify_ecdsa_der(pub, sh, sig[:-1]):
-                raise ValueError(f"Invalid miner signature on claim input {i}")
-            script_sigs.append(_push_data(sig) + _push_data(pub))
+            script_sigs: list[bytes] = []
+            for i in range(len(all_inputs)):
+                sig, pub = extract_p2pkh_sig(input_maps[i], miner_h160)
+                sh = legacy_sighash_all(all_inputs, outputs, i)
+                if not verify_ecdsa_der(pub, sh, sig[:-1]):
+                    raise ValueError(f"Invalid miner signature on claim input {i}")
+                script_sigs.append(_push_data(sig) + _push_data(pub))
 
-        raw_tx = assemble_signed_tx([(t, v) for t, v, _ in all_inputs], script_sigs, outputs)
-        txid = await asyncio.to_thread(self.node_call, "sendrawtransaction", raw_tx.hex())
-        self._mark_spent(sel)
-        self.store.mark_solution(prep["solution_id"], "claimed", claim_txid=txid)
-        self._claim_preps.pop(prep_id, None)
-        return {
-            "ok": True,
-            "solutionId": prep["solution_id"],
-            "txid": txid,
-            "tokenId": prep["token_id"],
-            "ticker": prep["ticker"],
-        }
+            raw_tx = assemble_signed_tx([(t, v) for t, v, _ in all_inputs], script_sigs, outputs)
+            txid = await asyncio.to_thread(self.node_call, "sendrawtransaction", raw_tx.hex())
+            self._mark_spent(sel)
+            self.store.mark_solution(prep["solution_id"], "claimed", claim_txid=txid)
+            self._claim_preps.pop(prep_id, None)
+            return {
+                "ok": True,
+                "solutionId": prep["solution_id"],
+                "txid": txid,
+                "tokenId": prep["token_id"],
+                "ticker": prep["ticker"],
+            }
 
     def public_stats(self) -> dict:
         self.cleanup_expired_reservations()
