@@ -1,7 +1,7 @@
 # DogePoW — mined tokens on Dogecoin (draft 0.1)
 
 > The protocol is called **DogePoW** and its base token **WORK** (names kept for launch). Mainnet
-> launches at block **6,504,856**; the parameters in §2 are the launch values.
+> launches at block **6,505,000**; the parameters in §2 are the launch values.
 
 ## 1. The idea
 
@@ -26,7 +26,7 @@ Design goals:
 
 | Name | Value | Meaning |
 |---|---|---|
-| `LAUNCH_HEIGHT` | 6,504,856 (mainnet, set 2026-12-17) | First block that may be an anchor |
+| `LAUNCH_HEIGHT` | 6,505,000 (mainnet, set 2026-12-17) | First block that may be an anchor |
 | `ANCHOR_WINDOW` | 10,080 blocks | A claim must confirm within 10,080 blocks (about 7 days) of its anchor, so miners can claim from their own wallets when they like (regtest: 30) |
 | `TIME_WINDOW` | 7200 s | Header time must be in `[anchor_time, anchor_time + 7200]` |
 | `EPOCH` | 720 blocks | Difficulty period (~12 hours; regtest: 20) |
@@ -34,9 +34,9 @@ Design goals:
 | `MAX_PER_BLOCK` | 20 | Valid claims counted per block; later ones in the block are void |
 | `START_DIFFICULTY` | 1,000,000 | About one solution an hour for one 1.2 TH/s Bitaxe |
 | `DECIMALS` | 8 | WORK amounts are integers of 10⁻⁸ WORK |
-| `REWARD_0` | 1,000 WORK | Reward for each of the first `HALVING` claims |
+| `REWARD_0` | 100 WORK | Reward for each of the first `HALVING` claims |
 | `HALVING` | 210,000 claims | The reward halves after every 210,000 valid claims |
-| Max supply | → 420,000,000 WORK | Sum of the halving series; the reward stops when it rounds to 0 |
+| Max supply | → 42,000,000 WORK | Sum of the halving series; the reward stops when it rounds to 0 |
 
 At one claim every 10 blocks (about 144 a day), each halving period lasts about 4 years, as in Bitcoin.
 
@@ -219,7 +219,7 @@ Some scale numbers at the starting difficulty:
 
 ## 9. Multi-token DogePoW: overview
 
-From the launch block (6,504,856 on mainnet) DogePoW also supports tokens other than WORK. Every rule in
+From the launch block (6,505,000 on mainnet) DogePoW also supports tokens other than WORK. Every rule in
 §1–§8 for WORK (token id 0) is unchanged: the wire format of CLAIM, EDICT and POINTER, the WORK merkle root,
 rewards, difficulty and allocation. A message that uses only sections `0x01`–`0x03` is processed exactly as
 before, including the malformed-message rule.
@@ -484,7 +484,7 @@ events of §6. `vectors/multitoken.json` holds a synthetic regtest chain and the
 
 1. The final protocol name and the base token's ticker (WORK is kept for launch).
 2. Supply schedule: `REWARD_0`, `HALVING`, decimals.
-3. ~~`LAUNCH_HEIGHT`~~: decided, mainnet block 6,504,856; tested on regtest instead of testnet.
+3. ~~`LAUNCH_HEIGHT`~~: decided, mainnet block 6,505,000; tested on regtest instead of testnet.
 4. ~~`BLOCKS_PER_CLAIM`~~: decided 2026-12-18, one claim every 10 blocks (halvings about every 4 years).
 5. ~~Who pays claim fees~~: decided, each miner claims from their own wallet and pays the network fee;
    the public pool takes no fee.

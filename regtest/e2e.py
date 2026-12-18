@@ -136,7 +136,7 @@ coins = sorted(ix.balances.items(), key=lambda kv: kv[0])
 assert len(coins) >= 4, "need four WORK coins for the transfer tests"
 (c1, a1), (c2, a2), (c3, a3), (c4, a4) = coins[:4]
 bob, carol = rpc("getnewaddress"), rpc("getnewaddress")
-part = 100 * 10**8
+part = 10 * 10**8   # less than one claim's reward (100 WORK)
 t1 = send(c1, [(msg(bytes([d.SEC_EDICT]) + d.varint(1) + d.varint(part), bytes([d.SEC_POINTER]) + d.varint(2)), 0), (bob, 0.01), (carol, 0.01)])
 t2 = send(c2, [(msg(bytes([d.SEC_EDICT]) + d.varint(0) + d.varint(0)), 0), (bob, 0.01)])            # burn everything on purpose
 t3 = send(c3, [(msg(b"\x0a\x01"), 0), (carol, 0.01), (bob, 0.01)])                                     # malformed: unknown section

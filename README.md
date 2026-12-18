@@ -3,7 +3,7 @@
 WORK is a token on Dogecoin mined with SHA-256 proof of work, so a Bitaxe or any Bitcoin ASIC can
 mine it. The rules are in [SPEC.md](SPEC.md) (draft 0.1).
 
-**Mainnet launch: block 6,504,856.** Work must be anchored to that block or a later one; nothing
+**Mainnet launch: block 6,505,000.** Work must be anchored to that block or a later one; nothing
 found before it can be claimed.
 
 | Folder | What it is |
@@ -27,7 +27,7 @@ WORK and never spends a coin carrying it as plain DOGE.
   to the miner's payout address. Any SHA-256 stratum miner can work on it unchanged.
 - **A solution** is a header whose double SHA-256 is at or below the target. It is claimed with an
   OP_RETURN message (`DPW` 0x01) in a Dogecoin transaction whose payout output pays the committed
-  address. A valid claim mints 1,000 WORK there; the reward halves every 210,000 claims.
+  address. A valid claim mints 100 WORK there; the reward halves every 210,000 claims.
 - **Claim from your own wallet, within about 7 days.** A claim must confirm within 10,080 blocks of its
   anchor, and the miner's own wallet pays its network fee. On the public pool, solutions are claimed
   on [DPAYMARKET](https://doginals.store/dogepow) from the wallet whose address mined them. A claim's
@@ -82,7 +82,7 @@ The bridge turns the Dogecoin chain into stratum jobs. It needs a Dogecoin node 
    python bridge\bridge.py --conf "C:\path\to\dogecoin.conf" --bind 0.0.0.0 --port 3334
    ```
 
-   On mainnet it follows the launch: before block 6,504,856 it hands out no work, and afterwards it
+   On mainnet it follows the launch: before block 6,505,000 it hands out no work, and afterwards it
    follows the protocol difficulty through the reference indexer. `--no-launch --difficulty 0.001`
    is a test mode with frequent (unclaimable) solutions.
    Facing the internet, it refuses connections past `--max-clients` (default 2,000), drops

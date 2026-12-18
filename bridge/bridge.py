@@ -5,7 +5,7 @@ Dogecoin block becomes a job anchored to it (SPEC §8); the miner's address is h
 whatever it finds can only pay that address. Shares are checked here; a share that also meets the
 protocol target is a solution, written with its ready-made claim output to solutions.jsonl.
 
-On mainnet the bridge follows the launch (block 6,504,856) and hands out no work before it: nothing
+On mainnet the bridge follows the launch (block 6,505,000) and hands out no work before it: nothing
 found earlier can be claimed. It records every solution, and the miner claims it from their own
 wallet within ANCHOR_WINDOW blocks (about 7 days; DPAYMARKET reads the file and builds the claim).
 With --broadcast it instead sends each claim from the node's own wallet (createrawtransaction / fundrawtransaction / signrawtransaction), checking

@@ -13,12 +13,12 @@ from multi import Multi
 U64 = (1 << 64) - 1
 UNDO_BLOCKS = 30   # block undo kept for reorgs
 
-MAINNET_LAUNCH = 6504856  # SPEC §2 LAUNCH_HEIGHT, set 2026-12-17
+MAINNET_LAUNCH = 6505000  # SPEC §2 LAUNCH_HEIGHT, set 2026-12-17
 
 PARAMS = {
     #            epoch  blocks_per_claim  max_per_block  start_target            max_target      reward (base units)  halving
-    "mainnet": dict(epoch=720, blocks_per_claim=10, max_per_block=20, start_target=d.DIFF1_TARGET // 1_000_000, max_target=d.DIFF1_TARGET, reward=1_000 * 10**8, halving=210_000, anchor_window=10_080),
-    "regtest": dict(epoch=20, blocks_per_claim=2, max_per_block=20, start_target=1 << 236, max_target=(1 << 252) - 1, reward=1_000 * 10**8, halving=50, anchor_window=30),
+    "mainnet": dict(epoch=720, blocks_per_claim=10, max_per_block=20, start_target=d.DIFF1_TARGET // 1_000_000, max_target=d.DIFF1_TARGET, reward=100 * 10**8, halving=210_000, anchor_window=10_080),
+    "regtest": dict(epoch=20, blocks_per_claim=2, max_per_block=20, start_target=1 << 236, max_target=(1 << 252) - 1, reward=100 * 10**8, halving=50, anchor_window=30),
 }
 TIME_WINDOW = 7200
 

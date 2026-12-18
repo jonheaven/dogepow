@@ -63,6 +63,10 @@
   "115": {
    "hash": "30d4759bd034529c1240727a89d337567fcd3098429e4076665c4698a81892ab",
    "time": 1700006900
+  },
+  "116": {
+   "hash": "fca6826ecac299a898ef64b7169371f7619491a37dcace3206e875017fc5c8c5",
+   "time": 1700006960
   }
  },
  "blocks": [
@@ -307,6 +311,30 @@
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
      "txid": "13ccc1419047a31962f7e570106d40623649c3cd51037f8e85e3223c9161a9dd"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "e04f3928bd3f117ad1ee99af71d2323068f742a411834b9d758ab1809be39300:0"
+     ],
+     "label": "work claim 18",
+     "outputs": [
+      "6a1e44505701010100000020640000007a085465b06b5c23dd6ebb4979712a00",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "075ee21f9cfd2f96ee64431b9c15fdea434993ec6a7c6f4972f8020d09ab59d6"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "46beaa445ffd67107c65d71170483a88f0d62cff239547be925422afeef711fa:0"
+     ],
+     "label": "work claim 19",
+     "outputs": [
+      "6a1e44505701010100000020640000007a085465bbf6bc13a73c1bcf25630300",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "89fa9f9ef3878c5ffb8cf0caeac37b49c4f29e1aad2c7b726679118e693040a3"
     }
    ]
   },
@@ -325,138 +353,242 @@
     {
      "coinbase": false,
      "inputs": [
-      "54671250517a3e845e2807c4c887742c927f22ed7b67ddba70a3405b967fab06:1",
-      "e04f3928bd3f117ad1ee99af71d2323068f742a411834b9d758ab1809be39300:0"
-     ],
-     "label": "deploy DOGE",
-     "outputs": [
-      "6a14445057010404444f47450280c8afa02503010000",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "a099a5911147cb0777d1c03e66638d1d52a874d77d00a30c9accbc3d6c02c2b5"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "b75d294e702dbcbae4d4c54de3e4c4a9f260a71ca06daf5434200212550821ef:1",
-      "05860aa957f7ed4665763daf09de19b952ee46585ec1411423d9b8bc6fe91030:1",
-      "4029b7fa39f41a76818c346d842fa257d4c783c2756d0a639b0fd21c295521a7:1",
-      "7f75c754c516dec5716386b469137ce6cd2aae58782935cec753695d83138d17:1",
-      "848b3954a54c1341b934f48bb018f892146b90a71652813f1324d17df70e54b9:1",
-      "1be6b6330df9de45dca14289a7435b39b7204de81771efbdf8b13c0532e10794:1",
-      "98ad771caa11cc229c50821fe5280be8a0792459809157e950195483d6e04120:1",
-      "cbc238e7c03c50874ca7acb19245ccb2745858e8d29d1936bed84c18b8061bdf:1",
-      "cf7088f0733c3d57c7d854b3b8998cc45edcf17d178eb738534e4ec34b393f05:1",
-      "8574d9651c23f783aba2196eed09872455a319f051afacdc790b2b113b67e198:1",
-      "dc5f4e2cf2550d38c8c2b0ec6244897f1c753c771ece3517912ee177dda08a2d:1",
-      "46beaa445ffd67107c65d71170483a88f0d62cff239547be925422afeef711fa:0"
-     ],
-     "label": "deploy X",
-     "outputs": [
-      "6a11445057010401580080e497d01202010000",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "0b9cd4538d51aadc73c4fe1a8eee1a732123d3e18c5b070187e11b7d991ab68a"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "766f2817d12872269b245033d3f3beafeea6d1abe712ae641aba4efc56b40795:1",
       "a58b102c4712086851bf04bcc9fe9089f4654b9bc4ce6b7af433cbfe366a7bd9:0"
      ],
-     "label": "deploy FEE",
+     "label": "work claim 20",
      "outputs": [
-      "6a17445057010403464545008090dfc04a0201008094ebdc03",
+      "6a1e4450570101010000002065000000b608546530ec923a45a34b07f7231500",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "572edb9591cceb92e1af70d71a0c506a57455dcae22a61a913b535aab5f4ce76"
+     "txid": "70f9e295b2a0acbc139b33fd12456683dd7ca37b82a55e04416354116b85d4ff"
     },
     {
      "coinbase": false,
      "inputs": [
-      "eb2cee6899a59f7e364162eb6f14f0b4f35420794589e1415886dd8fcfbe6f80:1",
       "9b042c91d36d98291b80c31a5a53f04bd93fdb06c890c05b1333fc4c031d425b:0"
      ],
-     "label": "deploy HALF",
+     "label": "work claim 21",
      "outputs": [
-      "6a1844505701040448414c46008080a8ec85afd1b1010a010100",
+      "6a1e4450570101010000002065000000b6085465058405407c8ff478b64a2700",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "8f1d247950507f6fada33abcd14b68e357e2e06aa864a591962eeff06c7cf384"
+     "txid": "cb2e1259017290708fa5059daedb1dac1dd144fec2c40390b9dd72a45afcf416"
     },
     {
      "coinbase": false,
      "inputs": [
-      "b08cd62ef9b1d63a86d7cfcd49091d3cb99bebbdedc9c0b5e3620b6949964cd0:1",
       "3821208d54aaba599af3408d08357b5349a64509ecf3e24d21ec2ffacdfbc86d:0"
      ],
-     "label": "duplicate ticker",
+     "label": "work claim 22",
      "outputs": [
-      "6a14445057010404444f47450080c8afa02504010000",
+      "6a1e4450570101010000002065000000b608546576ce03ab828ebda298762b00",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "11e2a4e9c531c23cfbc6270bf567cad34db511dac2f93c2299dfff8d8811c6a6"
+     "txid": "bd9368ec17a07bfd641fd17ea187c898c3df9edf116a8465c8eb203a223dfa34"
     },
     {
      "coinbase": false,
      "inputs": [
       "0e0d06a5c28ae92698c9a4f6689efdd717e530df14195e0de51ca635a7ac7fd1:0"
      ],
-     "label": "reserved WORK",
+     "label": "work claim 23",
      "outputs": [
-      "6a14445057010404574f524b0080c8afa02504010000",
+      "6a1e4450570101010000002065000000b6085465b69a0dcdc543381400c70a00",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "ca55fd3fd01ed3720ca698888aab17c960a958233e62b31a58da4baafb204044"
+     "txid": "e21a847ed3cdec477b90ba2d8a9169d7b9a64880726ba7e04af83d9ff15fa24f"
     },
     {
      "coinbase": false,
      "inputs": [
       "6a6540d23feb97221722c56ea2c3feb0f6c77aa757192a78664d63bb3e0bf88c:0"
      ],
-     "label": "lowercase ticker",
+     "label": "work claim 24",
      "outputs": [
-      "6a134450570104036261640080c8afa02504010000",
+      "6a1e4450570101010000002065000000b6085465196a0f9df1b2175ca25b0c00",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "40e966bea6e27f65d5fddeeec581b76086cc750c2611e7683cb6ccfad7a82f3d"
+     "txid": "9afccc00addcd28e28b3079f2af86526278ed8cd767ade965ef4e242b473fc18"
     },
     {
      "coinbase": false,
      "inputs": [
       "67d6869798ff8059c30952f7333617228555c150f4f56b88f974b7a36b0c8966:0"
      ],
-     "label": "no WORK for deploy",
+     "label": "work claim 25",
      "outputs": [
-      "6a14445057010404504f4f520080c8afa02504010000",
+      "6a1e4450570101010000002065000000b6085465660dbcec6d3f71be8e4d1d00",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "5ae4722d462f8149a434c850e1ee76f96432592371ea70a1b2989049d68c9d9b"
+     "txid": "fd4c69954e39e0cdfefc450283022c5b6f8b48ffafb993fdc44a34c6ff4c4a50"
     },
     {
      "coinbase": false,
      "inputs": [
       "6c7aa95ee34d2b46ebb15210642bbe14ddb6a80fbcc9717494ec65201d122a26:0"
      ],
-     "label": "ticker length 13",
+     "label": "work claim 26",
      "outputs": [
-      "6a1944505701040d41414141414141414141414141000101010000",
+      "6a1e4450570101010000002065000000b6085465e9c671921b895aa3bcd20100",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "870c5511da4d2f6e6d5f30e36c29565615ea2a829bcd6284b7ab3994a4beb387"
+     "txid": "d56e58a6b8e46bd520cdb61140c78e2bc1e640ddcc3438392e046a69c43ad2aa"
     },
     {
      "coinbase": false,
      "inputs": [
-      "bcdc195f38f1b0d99e67653c95482726774a513501b500d49e14fb1e2dda27c5:1",
       "a73681a316b1a70b04c3c91f036607b5a320fb2a574352860ff530e82d536dff:0"
      ],
-     "label": "divisibility 9",
+     "label": "work claim 27",
      "outputs": [
-      "6a14445057010404444956560980c8afa02504010000",
+      "6a1e4450570101010000002065000000b60854657712e9a2832790f12b901100",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "16518b243b44743fa055afc8471dc63834a867625ab3ba9d8ffb29890af657c8"
+     "txid": "d4e209f63fe3037c7f8b071a5dd11fd084e03e78f16343264cb4ce31160c8969"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "4ebf9ac4de043e54c17312f0a5611c32171ba9736c31b16ae9e7981247a7e605:0"
+     ],
+     "label": "work claim 28",
+     "outputs": [
+      "6a1e4450570101010000002065000000b6085465ce1559e64f1b0fe03fe31600",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "4cf6673f456f1ea79230728a6a6cf4a5433b6fa936ed46e45f282f5d939d96fc"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "e73225d76d9dabb690ae09156a663e59a6c788e27f80e3be5e0e2c77c8fe72db:0"
+     ],
+     "label": "work claim 29",
+     "outputs": [
+      "6a1e4450570101010000002065000000b608546585699ccf45bc055a48c80000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "e52861799cb8dc69a03754215b0af062e1033637b2d86cb10fc0921fb266041b"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "4bbc0f484c1345e83ba95e6ca86adc0da1a7f29d224acb5d5e5606f1f10205c2:0"
+     ],
+     "label": "work claim 30",
+     "outputs": [
+      "6a1e4450570101010000002065000000b6085465578143debeaa634cd66d0a00",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "e3c4f18c19566862d19eef762c3c9a5896ed5745792cd3fd6b841aa2e1c39c83"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "6a27dab54037c51f5f36abd688429e77b26c3f41e135efa08134de83e1291b75:0"
+     ],
+     "label": "work claim 31",
+     "outputs": [
+      "6a1e4450570101010000002065000000b60854652736b83a18acadb4ab822900",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "867c252102d14438426b4ac94fcfe82a4919b5f23a8ee1ebf9530fa03e37ddc7"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "6b03d80ef01f96ada662587936aefd4c3c7b793b505ba809f36d69e0667f8685:0"
+     ],
+     "label": "work claim 32",
+     "outputs": [
+      "6a1e4450570101010000002065000000b6085465b5fb8283edaedd5c3eff0700",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "1f69cec4cb85cc319930712a24cc21bcb8f91f49eece65a6cca085ff95b406da"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "2a7f0f2aadc32240fa87a9e6ff437de0c0999947822f0fc4ec2a00f0555f6bf1:0"
+     ],
+     "label": "work claim 33",
+     "outputs": [
+      "6a1e4450570101010000002065000000b60854656988e9d1851a9b0cc6f31400",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "ebf7b4571fb1e0cf46c9187adb86b3f0968a08bd78cd497f1f0014ddf19586a1"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "9d694b3211d62d7a20cea58484f800deec8eca12e00f04bc6d6f7408d6e63dc9:0"
+     ],
+     "label": "work claim 34",
+     "outputs": [
+      "6a1e4450570101010000002065000000b6085465647586b5039755876ca80000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "16fa0a5326964cbacd6c9fbd368c7c8fcb51db26b76ad8bc38a0ebe507875b43"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "df1202af19f12ba0a545c001682b96c8625574f7d4bc5e4c911645d564a956f2:0"
+     ],
+     "label": "work claim 35",
+     "outputs": [
+      "6a1e4450570101010000002065000000b608546546a180f3be73afdae3702300",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "e5cbff0d27ba34306b1aaf646f512c29c99a3f92993742a4f2bee454d3993cf6"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "45dab1a5597c86b9ad63944e9fb671c655a80ba4c811486640226fffd4bbdb65:0"
+     ],
+     "label": "work claim 36",
+     "outputs": [
+      "6a1e4450570101010000002065000000b6085465c8f8383c66638a9303220700",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "435ea6802c6a89cf0e4fc04fd79a8c1ce2655756b532f72637f3beadc9d50edd"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "7d5a5039e1527d8dc45313c3c4c275e87d95587858a3d39a02ef373658feaec6:0"
+     ],
+     "label": "work claim 37",
+     "outputs": [
+      "6a1e4450570101010000002065000000b608546554574e2f6a973dba52b93000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "7e3f871585e4e87062f187d7b95e0c7665247a2e72eff08bb81c7b67fbaff4e1"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "15b610466755f3baaa9d470ce5e3e2570b8bbab54c2c5867d8d9ed6fd500285c:0"
+     ],
+     "label": "work claim 38",
+     "outputs": [
+      "6a1e4450570101010000002065000000b6085465280fc7b3d9f12dd1ad5f0300",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "da3846f8cfcb20865001797cb748a20bdb484796073ec18130e9cdecb8b62b33"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "8a075fc92c6acdd467b5841391ccd852e0be4502f8f9278a1c93c26ad4e056fd:0"
+     ],
+     "label": "work claim 39",
+     "outputs": [
+      "6a1e4450570101010000002065000000b6085465387d0e51391893bf56e90300",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "9650d4a3710ac2269a547ecf6b3b60c761f9163be4651848bdf4216a5081e0d6"
     }
    ]
   },
@@ -475,111 +607,154 @@
     {
      "coinbase": false,
      "inputs": [
-      "4ebf9ac4de043e54c17312f0a5611c32171ba9736c31b16ae9e7981247a7e605:0"
+      "54671250517a3e845e2807c4c887742c927f22ed7b67ddba70a3405b967fab06:1",
+      "b75d294e702dbcbae4d4c54de3e4c4a9f260a71ca06daf5434200212550821ef:1",
+      "05860aa957f7ed4665763daf09de19b952ee46585ec1411423d9b8bc6fe91030:1",
+      "4029b7fa39f41a76818c346d842fa257d4c783c2756d0a639b0fd21c295521a7:1",
+      "7f75c754c516dec5716386b469137ce6cd2aae58782935cec753695d83138d17:1",
+      "848b3954a54c1341b934f48bb018f892146b90a71652813f1324d17df70e54b9:1",
+      "83cfe34e55123b0115ed94a76883000f0d7fe5db921c9ca5a9fb0dc79c2f6553:0"
      ],
-     "label": "token claim DOGE",
+     "label": "deploy DOGE",
      "outputs": [
-      "6a1f445057010501010000002066000000f20854652754f11bfa39bfed18000000",
+      "6a14445057010404444f47450280c8afa02503010000",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "2f44b1f04f6a6395ba16c6d609c574b54ddafc6ca5a2691df88dc108e80c81f1"
+     "txid": "53b0e4c68c96c88c058749f8559d483068fe2781bbda26e4ecf884105d076841"
     },
     {
      "coinbase": false,
      "inputs": [
-      "e73225d76d9dabb690ae09156a663e59a6c788e27f80e3be5e0e2c77c8fe72db:0"
+      "1be6b6330df9de45dca14289a7435b39b7204de81771efbdf8b13c0532e10794:1",
+      "98ad771caa11cc229c50821fe5280be8a0792459809157e950195483d6e04120:1",
+      "b53addc453417c7a7e54710d9f0ed61a851d48238c0af3c5851a9dc61ca57627:0"
      ],
-     "label": "DOGE proof offered for FEE",
+     "label": "deploy X",
      "outputs": [
-      "6a1f445057010503010000002066000000f20854652754f11bfa39bfed18000000",
+      "6a1544505701040558434f494e0080e497d01202010000",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "eb51433f4f075bbd4e84e49cf6c0857382c291f3078ec33ad225457ccf81f881"
+     "txid": "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1"
     },
     {
      "coinbase": false,
      "inputs": [
-      "4bbc0f484c1345e83ba95e6ca86adc0da1a7f29d224acb5d5e5606f1f10205c2:0"
-     ],
-     "label": "WORK proof offered for DOGE",
-     "outputs": [
-      "6a1f445057010501010000002066000000f20854653643051a4814f7d802000000",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "181473bb04742f3e1951b726d87c7bb9ba4e203445f18ea62d69b7957eda2ed5"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "6a27dab54037c51f5f36abd688429e77b26c3f41e135efa08134de83e1291b75:0"
-     ],
-     "label": "DOGE proof offered as WORK claim",
-     "outputs": [
-      "6a1e4450570101010000002066000000f20854652b0947de55c449a02d4c0600",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "72cad1856149a050149fbc8009aa73885a11f4a15992e2f8b82f7764a7aa8922"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "6b03d80ef01f96ada662587936aefd4c3c7b793b505ba809f36d69e0667f8685:0"
-     ],
-     "label": "claim for token 9",
-     "outputs": [
-      "6a1f445057010509010000002066000000f20854652754f11bfa39bfed18000000",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "636f9af408a93aaaff6e5feab89c5ef82ba0012c095d7d6601f28f1437b6c878"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "2a7f0f2aadc32240fa87a9e6ff437de0c0999947822f0fc4ec2a00f0555f6bf1:0"
-     ],
-     "label": "claim for token 0",
-     "outputs": [
-      "6a1f445057010500010000002066000000f20854652754f11bfa39bfed18000000",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "9984afa572ef24bd50feebdc8983de8d68e9f089ed0155daabad9522972683b9"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "9d694b3211d62d7a20cea58484f800deec8eca12e00f04bc6d6f7408d6e63dc9:0"
-     ],
-     "label": "FEE claim without WORK",
-     "outputs": [
-      "6a1f445057010503010000002066000000f20854655d5118d72aa05c3e0f000000",
-      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac"
-     ],
-     "txid": "bd82f469605c720d0150342a617e73c494d90fce077d7dc95dec74ae5c70c40a"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
+      "cbc238e7c03c50874ca7acb19245ccb2745858e8d29d1936bed84c18b8061bdf:1",
+      "cf7088f0733c3d57c7d854b3b8998cc45edcf17d178eb738534e4ec34b393f05:1",
+      "8574d9651c23f783aba2196eed09872455a319f051afacdc790b2b113b67e198:1",
+      "dc5f4e2cf2550d38c8c2b0ec6244897f1c753c771ece3517912ee177dda08a2d:1",
+      "766f2817d12872269b245033d3f3beafeea6d1abe712ae641aba4efc56b40795:1",
+      "eb2cee6899a59f7e364162eb6f14f0b4f35420794589e1415886dd8fcfbe6f80:1",
+      "b08cd62ef9b1d63a86d7cfcd49091d3cb99bebbdedc9c0b5e3620b6949964cd0:1",
+      "bcdc195f38f1b0d99e67653c95482726774a513501b500d49e14fb1e2dda27c5:1",
       "fea3b8096d9f424aa7aeed1cf2b45fe1235f2005d58828d6f4009213e150e9c3:1",
-      "df1202af19f12ba0a545c001682b96c8625574f7d4bc5e4c911645d564a956f2:0"
+      "13ccc1419047a31962f7e570106d40623649c3cd51037f8e85e3223c9161a9dd:1",
+      "075ee21f9cfd2f96ee64431b9c15fdea434993ec6a7c6f4972f8020d09ab59d6:1",
+      "fe664f80c2d26ff0ff8b246d3c4bc124edde6424c439b02dda3444e1cbf800d1:0"
      ],
-     "label": "FEE claim with WORK",
+     "label": "deploy FEE",
      "outputs": [
-      "6a1f445057010503010000002066000000f20854655d5118d72aa05c3e0f000000",
-      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac"
+      "6a17445057010403464545008090dfc04a0201008094ebdc03",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "242abae269717ee4e34b11d608d2aab0a6a49db2f9eb8be4f1757ca47f23598a"
+     "txid": "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14"
     },
     {
      "coinbase": false,
      "inputs": [
-      "45dab1a5597c86b9ad63944e9fb671c655a80ba4c811486640226fffd4bbdb65:0"
+      "89fa9f9ef3878c5ffb8cf0caeac37b49c4f29e1aad2c7b726679118e693040a3:1",
+      "70f9e295b2a0acbc139b33fd12456683dd7ca37b82a55e04416354116b85d4ff:1",
+      "cb2e1259017290708fa5059daedb1dac1dd144fec2c40390b9dd72a45afcf416:1",
+      "bd9368ec17a07bfd641fd17ea187c898c3df9edf116a8465c8eb203a223dfa34:1",
+      "e21a847ed3cdec477b90ba2d8a9169d7b9a64880726ba7e04af83d9ff15fa24f:1",
+      "9afccc00addcd28e28b3079f2af86526278ed8cd767ade965ef4e242b473fc18:1",
+      "055d398ee52fb1d5b98ad2b857214456f2c03bb3714c0a6645df8053af113502:0"
      ],
-     "label": "HALF claim 1",
+     "label": "deploy HALF",
      "outputs": [
-      "6a1f445057010504010000002066000000f208546571ead4686460faac18000000",
-      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
+      "6a1844505701040448414c46008080a8ec85afd1b1010a010100",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "05d6b017fa2a0730d331c33c82ea948773a87988562a8ddca37745a4839e3989"
+     "txid": "0892e101c852d4aab2ded54021c934145677a39b490a57f0b6c8157ab923d401"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "fd4c69954e39e0cdfefc450283022c5b6f8b48ffafb993fdc44a34c6ff4c4a50:1",
+      "d56e58a6b8e46bd520cdb61140c78e2bc1e640ddcc3438392e046a69c43ad2aa:1",
+      "d4e209f63fe3037c7f8b071a5dd11fd084e03e78f16343264cb4ce31160c8969:1",
+      "4cf6673f456f1ea79230728a6a6cf4a5433b6fa936ed46e45f282f5d939d96fc:1",
+      "e52861799cb8dc69a03754215b0af062e1033637b2d86cb10fc0921fb266041b:1",
+      "e3c4f18c19566862d19eef762c3c9a5896ed5745792cd3fd6b841aa2e1c39c83:1",
+      "5787a2f5c18bfe57a6260cd6fddf119d95bb402c3656df13abf6236a597f57d1:0"
+     ],
+     "label": "duplicate ticker",
+     "outputs": [
+      "6a14445057010404444f47450080c8afa02504010000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "ab7090f649ce892fa9063bfe2bfd4683015c76fa0a608b3509ff96dfafdfa938"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "961f3c20dbd529abbe818ef301f6f632a62b8e09b13b643ec6e833f614b7b0cf:0"
+     ],
+     "label": "reserved WORK",
+     "outputs": [
+      "6a14445057010404574f524b0080c8afa02504010000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "88ac5c00380e47963fb65291e412c7ac83f4e4c68a93edc898139f8945068a79"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "e0e51707be5011c09aa1655e140b49027773813fa4fad3b327e4247e13e477a6:0"
+     ],
+     "label": "lowercase ticker",
+     "outputs": [
+      "6a134450570104036261640080c8afa02504010000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "5b9f0686ba52224ef766ed399e98731f1f526cd1290f94a3fd4cb5865501080c"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "b834c47f9bb95e3fec91e0af4feafcab928da1c6bcea20144544cc8359fe60ea:0"
+     ],
+     "label": "no WORK for deploy",
+     "outputs": [
+      "6a14445057010404504f4f520080c8afa02504010000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "11e5075cac0d76b87cdef3032c070fc81c85e19cbb5fda5c32aa3cb072f657e9"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "40c8fe5dd9909f2db235a8dc9321a835a387a928718421d8d4a233bc4b9a0dbd:0"
+     ],
+     "label": "ticker length 13",
+     "outputs": [
+      "6a1944505701040d41414141414141414141414141000101010000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "282a935b27e6484c9d5ab5900b86c4b5f13bb31305d18e7fe840eec210b199b8"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "867c252102d14438426b4ac94fcfe82a4919b5f23a8ee1ebf9530fa03e37ddc7:1",
+      "5056f409afe6801404670af8b1850741b6ee9be012f84e97db027bcb98bc41ca:0"
+     ],
+     "label": "divisibility 9",
+     "outputs": [
+      "6a14445057010404444956560980c8afa02504010000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "20503f948b01c6a4e2c8282fee02b1d5f6250c89b658087c66ebdd1ed405bfa7"
     }
    ]
   },
@@ -598,26 +773,111 @@
     {
      "coinbase": false,
      "inputs": [
-      "7d5a5039e1527d8dc45313c3c4c275e87d95587858a3d39a02ef373658feaec6:0"
+      "360982ba20b35336edbef5b626e11ff28624194046bfec7d1333a38bfebaf0a3:0"
      ],
-     "label": "HALF claim 2",
+     "label": "token claim DOGE",
      "outputs": [
-      "6a1f4450570105040100000020670000002e0954659a75bb1a64b72ef20f000000",
-      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
+      "6a1f4450570105010100000020670000002e095465ee33b8cc85be262301000000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "c8714bc8915e7917a912e398f3f83b5e97efb71cbe8d6a22172eb666d0850e96"
+     "txid": "90055d0baec6c09949829e8caf3832029f2a6f37255c00fb1e8063ab73a82a4d"
     },
     {
      "coinbase": false,
      "inputs": [
-      "15b610466755f3baaa9d470ce5e3e2570b8bbab54c2c5867d8d9ed6fd500285c:0"
+      "dca906479ceccad26302402faa19391637f4000faa6aaa68c032a63886656e5e:0"
      ],
-     "label": "DOGE solution claimed again",
+     "label": "DOGE proof offered for FEE",
      "outputs": [
-      "6a1f445057010501010000002066000000f20854652754f11bfa39bfed18000000",
+      "6a1f4450570105030100000020670000002e095465ee33b8cc85be262301000000",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "345820be0f35bbc7aef7413a642eaf283f4d2e0af11c4bcc0269e7c463729bd3"
+     "txid": "d33d6bb60059d9c02303191398e1cfa9e7b44bf4a8f10710464cabce8a140a54"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "4b6cf98157d428474211866fdd27972092e459b4db04b9566eb7e70c6a5249c0:0"
+     ],
+     "label": "WORK proof offered for DOGE",
+     "outputs": [
+      "6a1f4450570105010100000020670000002e09546569e5c83f8730741606000000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "8cf38b50ee63cada9cd5329b86c2041f562aeed0ef7f73138092d6d9a3315b82"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "405ba21c15b5d5d1fabcd5ec7c8e2479f765f7df939408351924286685acb5d6:0"
+     ],
+     "label": "DOGE proof offered as WORK claim",
+     "outputs": [
+      "6a1e44505701010100000020670000002e0954653bc0a7fdfd71354f41d30c00",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "e73d0fb281dcbe38b53b1cb6d3887531ef88d23263676f93e1ff5bb48b8b3eba"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "362a6204c9245350bd3e197871d949edf88a5c5ce8b235727f1fe29af511100a:0"
+     ],
+     "label": "claim for token 9",
+     "outputs": [
+      "6a1f4450570105090100000020670000002e095465ee33b8cc85be262301000000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "710a8da547d1bdd5218876ef10c7248665c9e3cfb8bcd289b3031d5e168a370b"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "80bf514b90eedf17ee79361c44c9cd55f6a9306a3d019b9946ec99bdc2cea454:0"
+     ],
+     "label": "claim for token 0",
+     "outputs": [
+      "6a1f4450570105000100000020670000002e095465ee33b8cc85be262301000000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "362fdf78c4eeac33887c8b95d1d6c0bb58e29e4ad39d0de92763094fb71d48a9"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "2ccb306a3629d694f4aa695e5950518554b2cdf62976a90b17c7ce64b2977eb2:0"
+     ],
+     "label": "FEE claim without WORK",
+     "outputs": [
+      "6a1f4450570105030100000020670000002e095465278ebde9365c43af1b000000",
+      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac"
+     ],
+     "txid": "e39fa3c8490aed8dc183fabfaf077d78d7c8805a273956f465373ae9647b8663"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "1f69cec4cb85cc319930712a24cc21bcb8f91f49eece65a6cca085ff95b406da:1",
+      "55ecf83c72376938a61655d3bf7f0c4b46652268ec52d8edb1c207ddc5faefed:0"
+     ],
+     "label": "FEE claim with WORK",
+     "outputs": [
+      "6a1f4450570105030100000020670000002e095465278ebde9365c43af1b000000",
+      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac"
+     ],
+     "txid": "a1017f4809958d42b54d2416b4fd81b86a10309685f35b0809b27786e1b2fce1"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "392bd3cd3b81eccc74fb11fdcf0c2d629fa993f97b9a3d745e43123b21ac911a:0"
+     ],
+     "label": "HALF claim 1",
+     "outputs": [
+      "6a1f4450570105040100000020670000002e095465dacaef8948627ed405000000",
+      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
+     ],
+     "txid": "84d2f05f94137bcc3382ea3db90a2338232f9d5bbd5655a0ea15002494e7a975"
     }
    ]
   },
@@ -636,38 +896,26 @@
     {
      "coinbase": false,
      "inputs": [
-      "8a075fc92c6acdd467b5841391ccd852e0be4502f8f9278a1c93c26ad4e056fd:0"
+      "9618c4fcf277d8afec9d21543855b782f43d9a4b2045135054c1e3534399829e:0"
      ],
-     "label": "DOGE claim more 0",
+     "label": "HALF claim 2",
      "outputs": [
-      "6a1f4450570105010100000020680000006a09546503a29b22073ccc5b02000000",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+      "6a1f4450570105040100000020680000006a095465140e85acc1fc45e213000000",
+      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
      ],
-     "txid": "d8068e574d130a9ce7d996cd3ac77913140a6402baf9d6b4322b6cfc6cd22d85"
+     "txid": "23dc785c4e9c028b7869a1e7ef40bd621331baa4799dae24291f9b14ebcf1019"
     },
     {
      "coinbase": false,
      "inputs": [
-      "83cfe34e55123b0115ed94a76883000f0d7fe5db921c9ca5a9fb0dc79c2f6553:0"
+      "e7fbede3f04ef4479eaba09dfc9369ed35125ded78d98dc2c7b331760bb59e74:0"
      ],
-     "label": "DOGE claim more 1",
+     "label": "DOGE solution claimed again",
      "outputs": [
-      "6a1f4450570105010100000020680000006a095465ce5489a2372018bb14000000",
+      "6a1f4450570105010100000020670000002e095465ee33b8cc85be262301000000",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "0b3b48545478b85047d548502fe9a4254b59cf14ff1c2288eeac9f1f3dc67c22"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "b53addc453417c7a7e54710d9f0ed61a851d48238c0af3c5851a9dc61ca57627:0"
-     ],
-     "label": "DOGE claim after mint-out",
-     "outputs": [
-      "6a1f4450570105010100000020680000006a09546535e7bc0c6b974fd818000000",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "cf92deb81825dcfd0f3a391cb40339e991da9e3d148119a778681ee0643fc95a"
+     "txid": "69418c5e2d083a63eca4135fd827790cf2b3ffecfe348bab830a2b6ffe1a31b7"
     }
    ]
   },
@@ -686,42 +934,38 @@
     {
      "coinbase": false,
      "inputs": [
-      "2f44b1f04f6a6395ba16c6d609c574b54ddafc6ca5a2691df88dc108e80c81f1:1",
-      "fe664f80c2d26ff0ff8b246d3c4bc124edde6424c439b02dda3444e1cbf800d1:0"
+      "3c42a0a2b62bdfbfb7a56ee09d6cfdfc5ffec03ff16337f89f428060bf99c901:0"
      ],
-     "label": "DOGE edict + pointer",
+     "label": "DOGE claim more 0",
      "outputs": [
-      "6a0e4450570106010280bcc1960b0303",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac",
-      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac",
-      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
+      "6a1f445057010501010000002069000000a609546502e281cff652fbf060000000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "c3dda0f3ed4515167c56be99e77946c21bddf4f50b9f4fb3d5cdb11b61291d5d"
+     "txid": "32a5f63c5ee86b1e9f7faf0301eee9756c7725895d5183fa3c4464c5feb57360"
     },
     {
      "coinbase": false,
      "inputs": [
-      "d8068e574d130a9ce7d996cd3ac77913140a6402baf9d6b4322b6cfc6cd22d85:1",
-      "055d398ee52fb1d5b98ad2b857214456f2c03bb3714c0a6645df8053af113502:0"
+      "245854acb054ffac11bd0b8c3e0bbfb8a02c070b6ea5d76d2e6f4b38ced26f19:0"
      ],
-     "label": "legacy pointer routes DOGE",
+     "label": "DOGE claim more 1",
      "outputs": [
-      "6a06445057010302",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac",
-      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac"
+      "6a1f445057010501010000002069000000a60954655bc6b953e7d797c320000000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "d315ce03dab8f5d1b82ee9b169d82c7e3fda981d18602144bfe71e1114bce0ca"
+     "txid": "f61a225c931ad0bb5ccb0f4c1fd7f2c7dfff650b214def7f1bac49eddf5b14b6"
     },
     {
      "coinbase": false,
      "inputs": [
-      "0b3b48545478b85047d548502fe9a4254b59cf14ff1c2288eeac9f1f3dc67c22:1"
+      "2c1cfff7083433766a0671d0af381ca4fd689d3ba4bc696d204a5653cd263702:0"
      ],
-     "label": "DOGE no message",
+     "label": "DOGE claim after mint-out",
      "outputs": [
-      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
+      "6a1f445057010501010000002069000000a60954656f0c25ade685ffaa04000000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "25fa1017720a54cd71cffe45624ac38b25cff99ae8ecfbf85a463a39666522f7"
+     "txid": "a597296ab5033fb02613b68c39bee2f7b669434c0bb6e3737fbd5c2410036bcd"
     }
    ]
   },
@@ -740,28 +984,42 @@
     {
      "coinbase": false,
      "inputs": [
-      "fea3b8096d9f424aa7aeed1cf2b45fe1235f2005d58828d6f4009213e150e9c3:1",
-      "5787a2f5c18bfe57a6260cd6fddf119d95bb402c3656df13abf6236a597f57d1:0"
+      "90055d0baec6c09949829e8caf3832029f2a6f37255c00fb1e8063ab73a82a4d:1",
+      "9e16aee15d328e0341effb9e94a99352b9a4e251ed2fb5b96ff6b10896ab7714:0"
      ],
-     "label": "swap on closed pool",
+     "label": "DOGE edict + pointer",
      "outputs": [
-      "6a0e445057010704008094ebdc030001",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+      "6a0e4450570106010280bcc1960b0303",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac",
+      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac",
+      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
      ],
-     "txid": "6428a2cebc6a7be62c1031905ad6fe51013acfab820e5e284b435669b1e0bc36"
+     "txid": "7ec226f9ee652ba1f4a64bf118a68bded2a15817c9767decd3123b53385c559b"
     },
     {
      "coinbase": false,
      "inputs": [
-      "13ccc1419047a31962f7e570106d40623649c3cd51037f8e85e3223c9161a9dd:1",
-      "961f3c20dbd529abbe818ef301f6f632a62b8e09b13b643ec6e833f614b7b0cf:0"
+      "32a5f63c5ee86b1e9f7faf0301eee9756c7725895d5183fa3c4464c5feb57360:1",
+      "ed27a49cccf7097a8d226c9425245c2b3f7910a5e49e3531dd4a75e6e0e0f71c:0"
      ],
-     "label": "swap WORK to DOGE",
+     "label": "legacy pointer routes DOGE",
      "outputs": [
-      "6a0e4450570107010080e497d0120001",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+      "6a06445057010302",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac",
+      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac"
      ],
-     "txid": "84a6e43be7e7188257b363d1a79fac2700a1a4e4f720c4b602e6173ea1545002"
+     "txid": "79042b0589409ac4e5b5d5ea668381f9649c89e67f3402408e53cdf9f7ac61cf"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "f61a225c931ad0bb5ccb0f4c1fd7f2c7dfff650b214def7f1bac49eddf5b14b6:1"
+     ],
+     "label": "DOGE no message",
+     "outputs": [
+      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
+     ],
+     "txid": "475d90747b476a44306b96115017cd0540df3b835b319b3e048a0e1312bf2cc8"
     }
    ]
   },
@@ -780,40 +1038,28 @@
     {
      "coinbase": false,
      "inputs": [
-      "c3dda0f3ed4515167c56be99e77946c21bddf4f50b9f4fb3d5cdb11b61291d5d:2",
-      "e0e51707be5011c09aa1655e140b49027773813fa4fad3b327e4247e13e477a6:0"
+      "1f69cec4cb85cc319930712a24cc21bcb8f91f49eece65a6cca085ff95b406da:1",
+      "199be8c3519ea8e5ba05bffe6d8d96d43f7c997ca8a85440f7bff842f50ef2d2:0"
      ],
-     "label": "swap slippage",
+     "label": "swap on closed pool",
      "outputs": [
-      "6a13445057010701018094ebdc0380a094a58d1d01",
+      "6a0e445057010704008094ebdc030001",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "a012d0780e259379c0e07e0ee338751795c2cb980982acfb65d451bc7d104417"
+     "txid": "8780664c51266e6e9e5ef296ce063e3611d754ae3df7f77bfdaa4a8de30574f1"
     },
     {
      "coinbase": false,
      "inputs": [
-      "c3dda0f3ed4515167c56be99e77946c21bddf4f50b9f4fb3d5cdb11b61291d5d:3",
-      "b834c47f9bb95e3fec91e0af4feafcab928da1c6bcea20144544cc8359fe60ea:0"
+      "ebf7b4571fb1e0cf46c9187adb86b3f0968a08bd78cd497f1f0014ddf19586a1:1",
+      "90a6e46915f6cc53c2374d04c97affc9acb72fe1652ed7cf4dd72bf5dbd6766e:0"
      ],
-     "label": "swap DOGE to WORK",
+     "label": "swap WORK to DOGE",
      "outputs": [
-      "6a0e445057010701018094ebdc030001",
+      "6a0e4450570107010080e497d0120001",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "a97e8e2924a5f0a15a98056c084fff1c6566c8ba83a516b1d51609e77852a736"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "40c8fe5dd9909f2db235a8dc9321a835a387a928718421d8d4a233bc4b9a0dbd:0"
-     ],
-     "label": "swap without WORK",
-     "outputs": [
-      "6a0e445057010701008094ebdc030001",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "930aeab7c1c1c0e19eafe40a244454de461bde2a87166e0501ad8a0dc3e67370"
+     "txid": "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e"
     }
    ]
   },
@@ -832,16 +1078,40 @@
     {
      "coinbase": false,
      "inputs": [
-      "05d6b017fa2a0730d331c33c82ea948773a87988562a8ddca37745a4839e3989:1",
-      "8f1d247950507f6fada33abcd14b68e357e2e06aa864a591962eeff06c7cf384:1",
-      "5056f409afe6801404670af8b1850741b6ee9be012f84e97db027bcb98bc41ca:0"
+      "7ec226f9ee652ba1f4a64bf118a68bded2a15817c9767decd3123b53385c559b:2",
+      "44ec859accf212503326953cbb8f60d5fbea2f7c375e8a7ab3ebb92ebc88dfa2:0"
      ],
-     "label": "open HALF pool",
+     "label": "swap slippage",
      "outputs": [
-      "6a1544505701080480c8afa025808094f6c2d7e8580001",
+      "6a13445057010701018094ebdc0380a094a58d1d01",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "7dcfcf0330ffb922590fa0853060115ca2fb029009971d63ada9718d3bf7aa18"
+     "txid": "6a0606638f5721f2913544ecff5bc7b3d75aae4e1973889e64e9a812eed7fe48"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "7ec226f9ee652ba1f4a64bf118a68bded2a15817c9767decd3123b53385c559b:3",
+      "ee1095d39e3e92047aa174a57edb3709d434c2caf3e488ff88770851505c39e8:0"
+     ],
+     "label": "swap DOGE to WORK",
+     "outputs": [
+      "6a0e445057010701018094ebdc030001",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "fa3f2048dc4b42b531325bbbe32820f73680e5f27778fd5282e82d3955b60f21"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "065a062026c7caeac5950f3c4de32c65867d6fa878d4abe47673b4df763672e8:0"
+     ],
+     "label": "swap without WORK",
+     "outputs": [
+      "6a0e445057010701008094ebdc030001",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "61f1a728ed318f83ed82736d6697af681fa3900576f2d523df4b3624a5c777b3"
     }
    ]
   },
@@ -860,17 +1130,16 @@
     {
      "coinbase": false,
      "inputs": [
-      "a099a5911147cb0777d1c03e66638d1d52a874d77d00a30c9accbc3d6c02c2b5:1",
-      "c8714bc8915e7917a912e398f3f83b5e97efb71cbe8d6a22172eb666d0850e96:1",
-      "360982ba20b35336edbef5b626e11ff28624194046bfec7d1333a38bfebaf0a3:0"
+      "84d2f05f94137bcc3382ea3db90a2338232f9d5bbd5655a0ea15002494e7a975:1",
+      "0892e101c852d4aab2ded54021c934145677a39b490a57f0b6c8157ab923d401:1",
+      "060ae90a076caaec2c17d8a180b3a8f0e98bbb6c48e94130fe32e1e390e4269e:0"
      ],
-     "label": "proportional add",
+     "label": "open HALF pool",
      "outputs": [
-      "6a174450570108048094ebdc03808094f6c2d7e85800010302",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac",
-      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac"
+      "6a1544505701080480c8afa025808094f6c2d7e8580001",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "f4bf82c72d2a13e8b4ef93736d471c75e2507bc13510c2c11f44fb2cd4b45e03"
+     "txid": "f234ce34196a71224354327a575705576c1d7d6c1931597c0945a7156c2d162a"
     }
    ]
   },
@@ -889,28 +1158,17 @@
     {
      "coinbase": false,
      "inputs": [
-      "7dcfcf0330ffb922590fa0853060115ca2fb029009971d63ada9718d3bf7aa18:1",
-      "dca906479ceccad26302402faa19391637f4000faa6aaa68c032a63886656e5e:0"
+      "53b0e4c68c96c88c058749f8559d483068fe2781bbda26e4ecf884105d076841:1",
+      "23dc785c4e9c028b7869a1e7ef40bd621331baa4799dae24291f9b14ebcf1019:1",
+      "30efcfd7332db0989ca79a9bbc3e0829885581d7da3c9d3717d4e34bb3c091a0:0"
      ],
-     "label": "remove half LP",
+     "label": "proportional add",
      "outputs": [
-      "6a104450570109048afbbf81b2c502000001",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+      "6a174450570108048094ebdc03808094f6c2d7e85800010302",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac",
+      "76a914b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b288ac"
      ],
-     "txid": "ac6d2b02c210b0694814a7881a316406df5a6bf0b753f82b74b777af83046ec6"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "f4bf82c72d2a13e8b4ef93736d471c75e2507bc13510c2c11f44fb2cd4b45e03:1",
-      "4b6cf98157d428474211866fdd27972092e459b4db04b9566eb7e70c6a5249c0:0"
-     ],
-     "label": "remove too much LP",
-     "outputs": [
-      "6a1144505701090480809aa6eaafe301000001",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "6d646207437a2fc7946816d70ed95eae435271c3fa8a81ac5d5d5199b11a0912"
+     "txid": "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6"
     }
    ]
   },
@@ -929,13 +1187,28 @@
     {
      "coinbase": false,
      "inputs": [
-      "6d646207437a2fc7946816d70ed95eae435271c3fa8a81ac5d5d5199b11a0912:1"
+      "f234ce34196a71224354327a575705576c1d7d6c1931597c0945a7156c2d162a:1",
+      "06076ea00133d661e92cbd51b3f2fd3e9c15204c5138827847043e95860d1b2a:0"
      ],
-     "label": "LP moves",
+     "label": "remove half LP",
      "outputs": [
-      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
+      "6a104450570109048afbbf81b2c502000001",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "4fb57c002e1d3289d675c114535a53a0882beb4cafac9d4f99b20ee03deda37f"
+     "txid": "4d60764c05e14428b449f37c9323aecf25fc10629796eea38278e3c88457a364"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6:1",
+      "699e45b96507cc97148bed2b3cd811684a36c88504b4606197e9e9e718203834:0"
+     ],
+     "label": "remove too much LP",
+     "outputs": [
+      "6a1144505701090480809aa6eaafe301000001",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "742fd952aba2e5588ab7ea903c9f05432ef663a31fe822dd31291e31d81e32fd"
     }
    ]
   },
@@ -954,38 +1227,13 @@
     {
      "coinbase": false,
      "inputs": [
-      "405ba21c15b5d5d1fabcd5ec7c8e2479f765f7df939408351924286685acb5d6:0"
+      "742fd952aba2e5588ab7ea903c9f05432ef663a31fe822dd31291e31d81e32fd:1"
      ],
-     "label": "swap direction 2",
+     "label": "LP moves",
      "outputs": [
-      "6a0a44505701070102010001",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+      "76a914c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c388ac"
      ],
-     "txid": "e4d4b5a50be31e730900b4c75b218f8df764efda8793600805af8d50bf046d93"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "362a6204c9245350bd3e197871d949edf88a5c5ce8b235727f1fe29af511100a:0"
-     ],
-     "label": "truncated pool add",
-     "outputs": [
-      "6a0744505701080101",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "eab3c6b17a73e0a8a0b11d81dd70a84eaf1e1dcdaf3b3a7b35f68d8bf76f7f91"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
-      "80bf514b90eedf17ee79361c44c9cd55f6a9306a3d019b9946ec99bdc2cea454:0"
-     ],
-     "label": "unknown section 10",
-     "outputs": [
-      "6a05445057010a",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "4b6e3684ae72267fe1d96e215a458a84c050bb70eefee0760b76c251a0b9fdaa"
+     "txid": "8ab8c63cfc1e6b029ac5f2a9c0658528b0612e17a04c3f896530de36fd89c9d6"
     }
    ]
   },
@@ -1004,28 +1252,38 @@
     {
      "coinbase": false,
      "inputs": [
-      "ac6d2b02c210b0694814a7881a316406df5a6bf0b753f82b74b777af83046ec6:1",
-      "4fb57c002e1d3289d675c114535a53a0882beb4cafac9d4f99b20ee03deda37f:0",
-      "2ccb306a3629d694f4aa695e5950518554b2cdf62976a90b17c7ce64b2977eb2:0"
+      "30bccb9380209eaf5c84497e47acdf5b30b60144cf2d0cf606cb83cb369c6648:0"
      ],
-     "label": "remove all HALF LP",
+     "label": "swap direction 2",
      "outputs": [
-      "6a10445057010904e4d89bac9ed002000001",
+      "6a0a44505701070102010001",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "39393c8f27e492c4126bc1e1e2079c64a2f585e46ee1a5c47e1f7e44a957a07c"
+     "txid": "d5fc2303dbc5df686227617e1f2639bd6f1134d47761a5615ad2f58ece5b510b"
     },
     {
      "coinbase": false,
      "inputs": [
-      "55ecf83c72376938a61655d3bf7f0c4b46652268ec52d8edb1c207ddc5faefed:0"
+      "3fde31ce333f077070341a563e3c7c0c823d1181d7651a56499c5ca8b2af05e2:0"
      ],
-     "label": "remove from protocol-locked DOGE pool",
+     "label": "truncated pool add",
      "outputs": [
-      "6a0a44505701090101000001",
+      "6a0744505701080101",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "e48bdf6891f162a82e2b762d1783fb4e42591aae2363b712a35a83253fa371ca"
+     "txid": "699efe33f10f98ebb50cb3bd9d50c7c15b82ac247ffd122c9ebe2e01af5d6d94"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "464d94371d6249e3fc26b5538694d0aed5b5fcbcfc1c595a4995ff93b26844b0:0"
+     ],
+     "label": "unknown section 10",
+     "outputs": [
+      "6a05445057010a",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "d9599fcd56900ffc3caa43f94d4a408c2d011c6507eff76b7cd411344eda9f90"
     }
    ]
   },
@@ -1044,14 +1302,54 @@
     {
      "coinbase": false,
      "inputs": [
-      "392bd3cd3b81eccc74fb11fdcf0c2d629fa993f97b9a3d745e43123b21ac911a:0"
+      "4d60764c05e14428b449f37c9323aecf25fc10629796eea38278e3c88457a364:1",
+      "8ab8c63cfc1e6b029ac5f2a9c0658528b0612e17a04c3f896530de36fd89c9d6:0",
+      "092fdc1cf283bb42d459bcf26d582bc38580c5b812dd109219d59c9942b0ef55:0"
+     ],
+     "label": "remove all HALF LP",
+     "outputs": [
+      "6a10445057010904e4d89bac9ed002000001",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "65890a7786f06b1d20b9f035b3c057c1cb7cac3828b30ea14a6010e9053d9a80:0"
+     ],
+     "label": "remove from protocol-locked DOGE pool",
+     "outputs": [
+      "6a0a44505701090101000001",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "645c7592e61ca798ea38450f56324cc84ac0a9baf5e2d4295a0481d133569fba"
+    }
+   ]
+  },
+  {
+   "height": 116,
+   "tx": [
+    {
+     "coinbase": true,
+     "inputs": [],
+     "label": "coinbase",
+     "outputs": [
+      "76a914010101010101010101010101010101010101010188ac"
+     ],
+     "txid": "3abf8b0023786b9c601af114f82640eb270a02a663916eb6da9db025b30694d5"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
+      "143e315967a0370084cd1354f0eeb8cce5873a864b119f1bb7c21c6c8656bb5f:0"
      ],
      "label": "swap on closed HALF pool",
      "outputs": [
       "6a0d4450570107040080c2d72f0001",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
-     "txid": "0b90bace55399f0c01c4b9c8996db4677f78968bdae4c7088d1b754f805faece"
+     "txid": "1c1319857763146e69ab9c28fc50ad47f911cb306b595552723a69d1fbccdbcc"
     }
    ]
   }
@@ -1059,19 +1357,26 @@
  "description": "Multi-token DogePoW synthetic regtest chain and the reference indexer's result (SPEC sections 9-15).",
  "expected": {
   "balances": {
-   "0b9cd4538d51aadc73c4fe1a8eee1a732123d3e18c5b070187e11b7d991ab68a:1": 100000000000,
-   "11e2a4e9c531c23cfbc6270bf567cad34db511dac2f93c2299dfff8d8811c6a6:1": 100000000000,
-   "16518b243b44743fa055afc8471dc63834a867625ab3ba9d8ffb29890af657c8:1": 100000000000,
-   "242abae269717ee4e34b11d608d2aab0a6a49db2f9eb8be4f1757ca47f23598a:1": 99000000000,
-   "39393c8f27e492c4126bc1e1e2079c64a2f585e46ee1a5c47e1f7e44a957a07c:1": 101000000000,
-   "84a6e43be7e7188257b363d1a79fac2700a1a4e4f720c4b602e6173ea1545002:1": 95000000000,
-   "a97e8e2924a5f0a15a98056c084fff1c6566c8ba83a516b1d51609e77852a736:1": 14638063504,
-   "f4bf82c72d2a13e8b4ef93736d471c75e2507bc13510c2c11f44fb2cd4b45e03:2": 49000000000
+   "16fa0a5326964cbacd6c9fbd368c7c8fcb51db26b76ad8bc38a0ebe507875b43:1": 10000000000,
+   "20503f948b01c6a4e2c8282fee02b1d5f6250c89b658087c66ebdd1ed405bfa7:1": 10000000000,
+   "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6:2": 9000000000,
+   "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1:1": 10000000000,
+   "435ea6802c6a89cf0e4fc04fd79a8c1ce2655756b532f72637f3beadc9d50edd:1": 10000000000,
+   "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981:1": 61000000000,
+   "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14:1": 10000000000,
+   "7e3f871585e4e87062f187d7b95e0c7665247a2e72eff08bb81c7b67fbaff4e1:1": 10000000000,
+   "9650d4a3710ac2269a547ecf6b3b60c761f9163be4651848bdf4216a5081e0d6:1": 10000000000,
+   "a1017f4809958d42b54d2416b4fd81b86a10309685f35b0809b27786e1b2fce1:1": 9000000000,
+   "ab7090f649ce892fa9063bfe2bfd4683015c76fa0a608b3509ff96dfafdfa938:1": 60000000000,
+   "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e:1": 5000000000,
+   "da3846f8cfcb20865001797cb748a20bdb484796073ec18130e9cdecb8b62b33:1": 10000000000,
+   "e5cbff0d27ba34306b1aaf646f512c29c99a3f92993742a4f2bee454d3993cf6:1": 10000000000,
+   "fa3f2048dc4b42b531325bbbe32820f73680e5f27778fd5282e82d3955b60f21:1": 14638063504
   },
   "events": [
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "0000028adb3f346fad5bb9a0d41223edcbb9baf5c08a4fa986482d71b99d32f4"
@@ -1079,13 +1384,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "54671250517a3e845e2807c4c887742c927f22ed7b67ddba70a3405b967fab06"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "000006c1e6747a49b3fca9ec59eed76cb202d824de0698340da7803a2b99e2ba"
@@ -1093,13 +1398,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "b75d294e702dbcbae4d4c54de3e4c4a9f260a71ca06daf5434200212550821ef"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "0000078a9b375716e5ffd8f653a675eeabbecdaf6e8b10385ab88e1b61b5808c"
@@ -1107,13 +1412,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "05860aa957f7ed4665763daf09de19b952ee46585ec1411423d9b8bc6fe91030"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "000007a609b372b9f36bde97bd1196eab468d161a93b4e48f724d9ee205f5b2f"
@@ -1121,13 +1426,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "4029b7fa39f41a76818c346d842fa257d4c783c2756d0a639b0fd21c295521a7"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "000008e300fa0ed63cf92357eb357062657be426f9f31084de27ddc2b189ad6e"
@@ -1135,13 +1440,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "7f75c754c516dec5716386b469137ce6cd2aae58782935cec753695d83138d17"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "00000378346beb3d369af53157fa5477bb8b7d08767fad1d4ebb190a72eba33f"
@@ -1149,13 +1454,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "848b3954a54c1341b934f48bb018f892146b90a71652813f1324d17df70e54b9"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "00000aa3831545a3c7dc25087d5c1d0f8b0248d5990cebca1ee7983dd0b32fbe"
@@ -1163,13 +1468,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "1be6b6330df9de45dca14289a7435b39b7204de81771efbdf8b13c0532e10794"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "00000fbcdc52337dc9dc4ceaf6260486802c0f8aacec0291fe42ec6617c306d1"
@@ -1177,13 +1482,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "98ad771caa11cc229c50821fe5280be8a0792459809157e950195483d6e04120"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "000009d7db881b54aa1be7cfab93cf1a98901bfe4b265f6e3d3575961f179b7d"
@@ -1191,13 +1496,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "cbc238e7c03c50874ca7acb19245ccb2745858e8d29d1936bed84c18b8061bdf"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "000007a9427fd7eddde0e1b2f61196994ba2f9ab75b9cd82a1b5c94d0701044b"
@@ -1205,13 +1510,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "cf7088f0733c3d57c7d854b3b8998cc45edcf17d178eb738534e4ec34b393f05"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "00000d99784e26dd193e69460ba38e5a2167ab6b82bbda3d09bc1a61bc2694a9"
@@ -1219,13 +1524,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "8574d9651c23f783aba2196eed09872455a319f051afacdc790b2b113b67e198"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "000001dc08ef5df953860a35374f887e0ae4d5f768472c0886822810555aae0f"
@@ -1233,13 +1538,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "dc5f4e2cf2550d38c8c2b0ec6244897f1c753c771ece3517912ee177dda08a2d"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "000006600ba4f70102145914880f0ec8112eea4b39fda55ed5939443e270175d"
@@ -1247,13 +1552,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "766f2817d12872269b245033d3f3beafeea6d1abe712ae641aba4efc56b40795"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "00000a46143ef5b85a955f79029d40f312edb20fa1c11a8ea3ebe03f68775f29"
@@ -1261,13 +1566,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "eb2cee6899a59f7e364162eb6f14f0b4f35420794589e1415886dd8fcfbe6f80"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "000002aea76b2d1dfae62ef972da67aa87c191cdc023bddf1c7167992a57b8e2"
@@ -1275,13 +1580,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "b08cd62ef9b1d63a86d7cfcd49091d3cb99bebbdedc9c0b5e3620b6949964cd0"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "00000ac40dd26eedad2a42a41f5262096f3b3ea037ad124a30c92850026376f6"
@@ -1289,13 +1594,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "bcdc195f38f1b0d99e67653c95482726774a513501b500d49e14fb1e2dda27c5"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "0000082e4e91ce3efeb9f8b1867fdbb3d3d7db1eba205ebbac2d93f0083ee9b6"
@@ -1303,13 +1608,13 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "fea3b8096d9f424aa7aeed1cf2b45fe1235f2005d58828d6f4009213e150e9c3"
    },
    {
     "claim": {
-     "amount": 100000000000,
+     "amount": 10000000000,
      "out": 1,
      "valid": true,
      "work_hash": "00000ecca9fef170cd8efd8510100648e1c75514a2aac12cabdc4088c1848a9f"
@@ -1317,9 +1622,317 @@
     "height": 101,
     "in": 0,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
     "txid": "13ccc1419047a31962f7e570106d40623649c3cd51037f8e85e3223c9161a9dd"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "000002b7b21a5f771caeca29ceeb9180c49d87a3a32fa4e420a40bb520187365"
+    },
+    "height": 101,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "075ee21f9cfd2f96ee64431b9c15fdea434993ec6a7c6f4972f8020d09ab59d6"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000d32a128506e0e251b29485591a9dfb3d59cc7acc7e78f12f304ac581ae6"
+    },
+    "height": 101,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "89fa9f9ef3878c5ffb8cf0caeac37b49c4f29e1aad2c7b726679118e693040a3"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "0000074929b1537b0e18350d6720fef299327bd988898d4085f7656f4b62a520"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "70f9e295b2a0acbc139b33fd12456683dd7ca37b82a55e04416354116b85d4ff"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "0000056475e92da9eb24e0eb3143104fcd79a581477cca337d968abda8695ed4"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "cb2e1259017290708fa5059daedb1dac1dd144fec2c40390b9dd72a45afcf416"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "000005e7725fddd4ef3f938696d94b80d0dd7aab10e3ab0777681086f32ccee0"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "bd9368ec17a07bfd641fd17ea187c898c3df9edf116a8465c8eb203a223dfa34"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000a90ee371b70ee5fe166bc810fcc52a8b618127b2e700fd9f149e1b7f98b"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "e21a847ed3cdec477b90ba2d8a9169d7b9a64880726ba7e04af83d9ff15fa24f"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000065afbbe132e1fb39104f0e4e3360942167d76c178cba765c526589b0e8"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "9afccc00addcd28e28b3079f2af86526278ed8cd767ade965ef4e242b473fc18"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "000008c48e430aa9d30886c0133ec745a462267cfa9e870908df805267417534"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "fd4c69954e39e0cdfefc450283022c5b6f8b48ffafb993fdc44a34c6ff4c4a50"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "000007c08aba73c47d4c102781ae6dc4b96c7dce723b19a0141d2ac216a8a163"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "d56e58a6b8e46bd520cdb61140c78e2bc1e640ddcc3438392e046a69c43ad2aa"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "0000084e8b69dd53527448ce9c853c1141d6807277cc36c5cd8c00aa449b7be6"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "d4e209f63fe3037c7f8b071a5dd11fd084e03e78f16343264cb4ce31160c8969"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000299d6df77cec1e7089a609c8f16c2e274421cb61f5c8c52b03b0e590adc"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "4cf6673f456f1ea79230728a6a6cf4a5433b6fa936ed46e45f282f5d939d96fc"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000b3d6fdd855bcdd5d670df45842bfc71f8bc9bcfaf93d6331d209446c399"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "e52861799cb8dc69a03754215b0af062e1033637b2d86cb10fc0921fb266041b"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000f5a71998274c1e3c83d3fff8c962e16660691c639ae89f64e3cad1de587"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "e3c4f18c19566862d19eef762c3c9a5896ed5745792cd3fd6b841aa2e1c39c83"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000ccee11a9c967dd06df66acb2f3d4697644675392f29d16f3b4828e93ec4"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "867c252102d14438426b4ac94fcfe82a4919b5f23a8ee1ebf9530fa03e37ddc7"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "000007b8a401d8ec062f6fb8f36b6305d6e0ced8ba39109fce657f9ef948cbd9"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "1f69cec4cb85cc319930712a24cc21bcb8f91f49eece65a6cca085ff95b406da"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "0000099f8dfdca316fdc74c8e2237c4e911a4bf9622cb220f603c9eac26d93a0"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "ebf7b4571fb1e0cf46c9187adb86b3f0968a08bd78cd497f1f0014ddf19586a1"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000740f2370a6fb4bba617151ac0b4502573b5781842cce0be626e2d6136ba"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "16fa0a5326964cbacd6c9fbd368c7c8fcb51db26b76ad8bc38a0ebe507875b43"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "0000019ddd1da2d03d1d3f512de00e64131efbaf394b9b7357a78bcb86a59c16"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "e5cbff0d27ba34306b1aaf646f512c29c99a3f92993742a4f2bee454d3993cf6"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "0000064279940b5fa4e4e7988eb931c4c0e68fcd9c84adb80e84e9a308a98ffe"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "435ea6802c6a89cf0e4fc04fd79a8c1ce2655756b532f72637f3beadc9d50edd"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000322665e30eb36e486e0655bebb2eb59c0a9807477877a147e76bdde3166"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "7e3f871585e4e87062f187d7b95e0c7665247a2e72eff08bb81c7b67fbaff4e1"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "00000084488672fd45ea5fe0c34d4a3aa5954583410aca8ed6a4e885960d2f9e"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "da3846f8cfcb20865001797cb748a20bdb484796073ec18130e9cdecb8b62b33"
+   },
+   {
+    "claim": {
+     "amount": 10000000000,
+     "out": 1,
+     "valid": true,
+     "work_hash": "000005778df95c6e68ddebbeb2e5864c67ed3b9050c766a87aabe3a5fe93d419"
+    },
+    "height": 102,
+    "in": 0,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "9650d4a3710ac2269a547ecf6b3b60c761f9163be4651848bdf4216a5081e0d6"
    },
    {
     "deploys": [
@@ -1330,28 +1943,28 @@
       "valid": true
      }
     ],
-    "height": 102,
-    "in": 100000000000,
+    "height": 103,
+    "in": 60000000000,
     "out": {
-     "1": 50000000000
+     "1": 10000000000
     },
-    "txid": "a099a5911147cb0777d1c03e66638d1d52a874d77d00a30c9accbc3d6c02c2b5"
+    "txid": "53b0e4c68c96c88c058749f8559d483068fe2781bbda26e4ecf884105d076841"
    },
    {
     "deploys": [
      {
-      "cost": 1000000000000,
-      "ticker": "X",
+      "cost": 10000000000,
+      "ticker": "XCOIN",
       "token": 2,
       "valid": true
      }
     ],
-    "height": 102,
-    "in": 1100000000000,
+    "height": 103,
+    "in": 20000000000,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
-    "txid": "0b9cd4538d51aadc73c4fe1a8eee1a732123d3e18c5b070187e11b7d991ab68a"
+    "txid": "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1"
    },
    {
     "deploys": [
@@ -1362,10 +1975,12 @@
       "valid": true
      }
     ],
-    "height": 102,
-    "in": 100000000000,
-    "out": {},
-    "txid": "572edb9591cceb92e1af70d71a0c506a57455dcae22a61a913b535aab5f4ce76"
+    "height": 103,
+    "in": 110000000000,
+    "out": {
+     "1": 10000000000
+    },
+    "txid": "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14"
    },
    {
     "deploys": [
@@ -1376,12 +1991,12 @@
       "valid": true
      }
     ],
-    "height": 102,
-    "in": 100000000000,
+    "height": 103,
+    "in": 60000000000,
     "out": {
-     "1": 50000000000
+     "1": 10000000000
     },
-    "txid": "8f1d247950507f6fada33abcd14b68e357e2e06aa864a591962eeff06c7cf384"
+    "txid": "0892e101c852d4aab2ded54021c934145677a39b490a57f0b6c8157ab923d401"
    },
    {
     "deploys": [
@@ -1391,12 +2006,12 @@
       "valid": false
      }
     ],
-    "height": 102,
-    "in": 100000000000,
+    "height": 103,
+    "in": 60000000000,
     "out": {
-     "1": 100000000000
+     "1": 60000000000
     },
-    "txid": "11e2a4e9c531c23cfbc6270bf567cad34db511dac2f93c2299dfff8d8811c6a6"
+    "txid": "ab7090f649ce892fa9063bfe2bfd4683015c76fa0a608b3509ff96dfafdfa938"
    },
    {
     "deploys": [
@@ -1406,10 +2021,10 @@
       "valid": false
      }
     ],
-    "height": 102,
+    "height": 103,
     "in": 0,
     "out": {},
-    "txid": "ca55fd3fd01ed3720ca698888aab17c960a958233e62b31a58da4baafb204044"
+    "txid": "88ac5c00380e47963fb65291e412c7ac83f4e4c68a93edc898139f8945068a79"
    },
    {
     "deploys": [
@@ -1419,10 +2034,10 @@
       "valid": false
      }
     ],
-    "height": 102,
+    "height": 103,
     "in": 0,
     "out": {},
-    "txid": "40e966bea6e27f65d5fddeeec581b76086cc750c2611e7683cb6ccfad7a82f3d"
+    "txid": "5b9f0686ba52224ef766ed399e98731f1f526cd1290f94a3fd4cb5865501080c"
    },
    {
     "deploys": [
@@ -1432,17 +2047,17 @@
       "valid": false
      }
     ],
-    "height": 102,
+    "height": 103,
     "in": 0,
     "out": {},
-    "txid": "5ae4722d462f8149a434c850e1ee76f96432592371ea70a1b2989049d68c9d9b"
+    "txid": "11e5075cac0d76b87cdef3032c070fc81c85e19cbb5fda5c32aa3cb072f657e9"
    },
    {
-    "height": 102,
+    "height": 103,
     "in": 0,
     "malformed": "ticker length must be 1 to 12",
     "out": {},
-    "txid": "870c5511da4d2f6e6d5f30e36c29565615ea2a829bcd6284b7ab3994a4beb387"
+    "txid": "282a935b27e6484c9d5ab5900b86c4b5f13bb31305d18e7fe840eec210b199b8"
    },
    {
     "deploys": [
@@ -1452,15 +2067,15 @@
       "valid": false
      }
     ],
-    "height": 102,
-    "in": 100000000000,
+    "height": 103,
+    "in": 10000000000,
     "out": {
-     "1": 100000000000
+     "1": 10000000000
     },
-    "txid": "16518b243b44743fa055afc8471dc63834a867625ab3ba9d8ffb29890af657c8"
+    "txid": "20503f948b01c6a4e2c8282fee02b1d5f6250c89b658087c66ebdd1ed405bfa7"
    },
    {
-    "height": 103,
+    "height": 104,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1469,7 +2084,7 @@
       "out": 1,
       "token": 1,
       "valid": true,
-      "work_hash": "04e610848ffb2cf0a3e8761c10ca3dab7a8c959866e6cfcc28bd0157f07ad6f5"
+      "work_hash": "0e54a1ff40e383ca0341a7dce6b859eac100c540a054893b9bc3cd1be44f5bfd"
      }
     ],
     "tokens_out": {
@@ -1477,10 +2092,10 @@
       "1": 10000000000
      }
     },
-    "txid": "2f44b1f04f6a6395ba16c6d609c574b54ddafc6ca5a2691df88dc108e80c81f1"
+    "txid": "90055d0baec6c09949829e8caf3832029f2a6f37255c00fb1e8063ab73a82a4d"
    },
    {
-    "height": 103,
+    "height": 104,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1491,10 +2106,10 @@
       "valid": false
      }
     ],
-    "txid": "eb51433f4f075bbd4e84e49cf6c0857382c291f3078ec33ad225457ccf81f881"
+    "txid": "d33d6bb60059d9c02303191398e1cfa9e7b44bf4a8f10710464cabce8a140a54"
    },
    {
-    "height": 103,
+    "height": 104,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1505,20 +2120,20 @@
       "valid": false
      }
     ],
-    "txid": "181473bb04742f3e1951b726d87c7bb9ba4e203445f18ea62d69b7957eda2ed5"
+    "txid": "8cf38b50ee63cada9cd5329b86c2041f562aeed0ef7f73138092d6d9a3315b82"
    },
    {
     "claim": {
      "reason": "work above target",
      "valid": false
     },
-    "height": 103,
+    "height": 104,
     "in": 0,
     "out": {},
-    "txid": "72cad1856149a050149fbc8009aa73885a11f4a15992e2f8b82f7764a7aa8922"
+    "txid": "e73d0fb281dcbe38b53b1cb6d3887531ef88d23263676f93e1ff5bb48b8b3eba"
    },
    {
-    "height": 103,
+    "height": 104,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1529,10 +2144,10 @@
       "valid": false
      }
     ],
-    "txid": "636f9af408a93aaaff6e5feab89c5ef82ba0012c095d7d6601f28f1437b6c878"
+    "txid": "710a8da547d1bdd5218876ef10c7248665c9e3cfb8bcd289b3031d5e168a370b"
    },
    {
-    "height": 103,
+    "height": 104,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1543,10 +2158,10 @@
       "valid": false
      }
     ],
-    "txid": "9984afa572ef24bd50feebdc8983de8d68e9f089ed0155daabad9522972683b9"
+    "txid": "362fdf78c4eeac33887c8b95d1d6c0bb58e29e4ad39d0de92763094fb71d48a9"
    },
    {
-    "height": 103,
+    "height": 104,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1557,13 +2172,13 @@
       "valid": false
      }
     ],
-    "txid": "bd82f469605c720d0150342a617e73c494d90fce077d7dc95dec74ae5c70c40a"
+    "txid": "e39fa3c8490aed8dc183fabfaf077d78d7c8805a273956f465373ae9647b8663"
    },
    {
-    "height": 103,
-    "in": 100000000000,
+    "height": 104,
+    "in": 10000000000,
     "out": {
-     "1": 99000000000
+     "1": 9000000000
     },
     "token_claims": [
      {
@@ -1572,7 +2187,7 @@
       "out": 1,
       "token": 3,
       "valid": true,
-      "work_hash": "023206acf9bdb70260f89fb266525601007b837acfa5bfcadd907d2d849374af"
+      "work_hash": "09337293305a3dc8eb5369216753b974afba7868cccfa4b14eac6d855e67393f"
      }
     ],
     "tokens_out": {
@@ -1580,10 +2195,10 @@
       "1": 20000000000
      }
     },
-    "txid": "242abae269717ee4e34b11d608d2aab0a6a49db2f9eb8be4f1757ca47f23598a"
+    "txid": "a1017f4809958d42b54d2416b4fd81b86a10309685f35b0809b27786e1b2fce1"
    },
    {
-    "height": 103,
+    "height": 104,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1592,7 +2207,7 @@
       "out": 1,
       "token": 4,
       "valid": true,
-      "work_hash": "0e9dacf4933b7d545a80e39731d4031f8a6b97fb8f3e8676d4e073c8d62ecd05"
+      "work_hash": "0121d995a0ee77d140e6a6ec83ac85a7f796c4b1423ad0aa690305926d0966ee"
      }
     ],
     "tokens_out": {
@@ -1600,10 +2215,10 @@
       "1": 100000000000000000
      }
     },
-    "txid": "05d6b017fa2a0730d331c33c82ea948773a87988562a8ddca37745a4839e3989"
+    "txid": "84d2f05f94137bcc3382ea3db90a2338232f9d5bbd5655a0ea15002494e7a975"
    },
    {
-    "height": 104,
+    "height": 105,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1612,7 +2227,7 @@
       "out": 1,
       "token": 4,
       "valid": true,
-      "work_hash": "0d58d831156a84b9009e013948d77d0dc462a15136711894d9fece1539d47677"
+      "work_hash": "01f637e82d10abf81889a2ef5e5dc770435f57f48385def767fca7b1fcd67a20"
      }
     ],
     "tokens_out": {
@@ -1620,10 +2235,10 @@
       "1": 50000000000000000
      }
     },
-    "txid": "c8714bc8915e7917a912e398f3f83b5e97efb71cbe8d6a22172eb666d0850e96"
+    "txid": "23dc785c4e9c028b7869a1e7ef40bd621331baa4799dae24291f9b14ebcf1019"
    },
    {
-    "height": 104,
+    "height": 105,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1634,10 +2249,10 @@
       "valid": false
      }
     ],
-    "txid": "345820be0f35bbc7aef7413a642eaf283f4d2e0af11c4bcc0269e7c463729bd3"
+    "txid": "69418c5e2d083a63eca4135fd827790cf2b3ffecfe348bab830a2b6ffe1a31b7"
    },
    {
-    "height": 105,
+    "height": 106,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1646,7 +2261,7 @@
       "out": 1,
       "token": 1,
       "valid": true,
-      "work_hash": "0db513b5cc1d355a41855ff618a9799a8aa189e2d3f229c4e1c7d73033e52388"
+      "work_hash": "01f9c0363340fea0afc84545039fee2e11d9c757b3935ba8e8c53758700c75ee"
      }
     ],
     "tokens_out": {
@@ -1654,10 +2269,10 @@
       "1": 10000000000
      }
     },
-    "txid": "d8068e574d130a9ce7d996cd3ac77913140a6402baf9d6b4322b6cfc6cd22d85"
+    "txid": "32a5f63c5ee86b1e9f7faf0301eee9756c7725895d5183fa3c4464c5feb57360"
    },
    {
-    "height": 105,
+    "height": 106,
     "in": 0,
     "out": {},
     "pool_opened": [
@@ -1675,7 +2290,7 @@
       "out": 1,
       "token": 1,
       "valid": true,
-      "work_hash": "06b526bbca28d030484e84923adb3e04a05ddb49c909e204705b6e04dd819819"
+      "work_hash": "0c35c756c5081f3078c2c27d36e8f0d422c26e999b72149332a5aa9fbd8d69a8"
      }
     ],
     "tokens_out": {
@@ -1683,10 +2298,10 @@
       "1": 10000000000
      }
     },
-    "txid": "0b3b48545478b85047d548502fe9a4254b59cf14ff1c2288eeac9f1f3dc67c22"
+    "txid": "f61a225c931ad0bb5ccb0f4c1fd7f2c7dfff650b214def7f1bac49eddf5b14b6"
    },
    {
-    "height": 105,
+    "height": 106,
     "in": 0,
     "out": {},
     "token_claims": [
@@ -1697,10 +2312,10 @@
       "valid": false
      }
     ],
-    "txid": "cf92deb81825dcfd0f3a391cb40339e991da9e3d148119a778681ee0643fc95a"
+    "txid": "a597296ab5033fb02613b68c39bee2f7b669434c0bb6e3737fbd5c2410036bcd"
    },
    {
-    "height": 106,
+    "height": 107,
     "in": 0,
     "out": {},
     "tokens_in": {
@@ -1712,10 +2327,10 @@
       "3": 7000000000
      }
     },
-    "txid": "c3dda0f3ed4515167c56be99e77946c21bddf4f50b9f4fb3d5cdb11b61291d5d"
+    "txid": "7ec226f9ee652ba1f4a64bf118a68bded2a15817c9767decd3123b53385c559b"
    },
    {
-    "height": 106,
+    "height": 107,
     "in": 0,
     "out": {},
     "tokens_in": {
@@ -1726,10 +2341,10 @@
       "2": 10000000000
      }
     },
-    "txid": "d315ce03dab8f5d1b82ee9b169d82c7e3fda981d18602144bfe71e1114bce0ca"
+    "txid": "79042b0589409ac4e5b5d5ea668381f9649c89e67f3402408e53cdf9f7ac61cf"
    },
    {
-    "height": 106,
+    "height": 107,
     "in": 0,
     "out": {},
     "tokens_in": {
@@ -1740,10 +2355,10 @@
       "0": 10000000000
      }
     },
-    "txid": "25fa1017720a54cd71cffe45624ac38b25cff99ae8ecfbf85a463a39666522f7"
+    "txid": "475d90747b476a44306b96115017cd0540df3b835b319b3e048a0e1312bf2cc8"
    },
    {
-    "height": 107,
+    "height": 108,
     "in": 0,
     "out": {},
     "swaps": [
@@ -1755,13 +2370,13 @@
       "token": 4
      }
     ],
-    "txid": "6428a2cebc6a7be62c1031905ad6fe51013acfab820e5e284b435669b1e0bc36"
+    "txid": "8780664c51266e6e9e5ef296ce063e3611d754ae3df7f77bfdaa4a8de30574f1"
    },
    {
-    "height": 107,
-    "in": 100000000000,
+    "height": 108,
+    "in": 10000000000,
     "out": {
-     "1": 95000000000
+     "1": 5000000000
     },
     "swaps": [
      {
@@ -1778,10 +2393,10 @@
       "1": 270245677
      }
     },
-    "txid": "84a6e43be7e7188257b363d1a79fac2700a1a4e4f720c4b602e6173ea1545002"
+    "txid": "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e"
    },
    {
-    "height": 108,
+    "height": 109,
     "in": 0,
     "out": {},
     "swaps": [
@@ -1801,10 +2416,10 @@
       "1": 3000000000
      }
     },
-    "txid": "a012d0780e259379c0e07e0ee338751795c2cb980982acfb65d451bc7d104417"
+    "txid": "6a0606638f5721f2913544ecff5bc7b3d75aae4e1973889e64e9a812eed7fe48"
    },
    {
-    "height": 108,
+    "height": 109,
     "in": 0,
     "out": {
      "1": 14638063504
@@ -1827,10 +2442,10 @@
       "1": 6000000000
      }
     },
-    "txid": "a97e8e2924a5f0a15a98056c084fff1c6566c8ba83a516b1d51609e77852a736"
+    "txid": "fa3f2048dc4b42b531325bbbe32820f73680e5f27778fd5282e82d3955b60f21"
    },
    {
-    "height": 108,
+    "height": 109,
     "in": 0,
     "out": {},
     "swaps": [
@@ -1842,19 +2457,17 @@
       "token": 1
      }
     ],
-    "txid": "930aeab7c1c1c0e19eafe40a244454de461bde2a87166e0501ad8a0dc3e67370"
+    "txid": "61f1a728ed318f83ed82736d6697af681fa3900576f2d523df4b3624a5c777b3"
    },
    {
-    "height": 109,
-    "in": 50000000000,
+    "height": 110,
+    "in": 10000000000,
     "lp_out": {
      "4": {
       "1": 22360679774997
      }
     },
-    "out": {
-     "1": 40000000000
-    },
+    "out": {},
     "pool_adds": [
      {
       "lp": 22360679774997,
@@ -1876,18 +2489,18 @@
       "1": 50000000000000000
      }
     },
-    "txid": "7dcfcf0330ffb922590fa0853060115ca2fb029009971d63ada9718d3bf7aa18"
+    "txid": "f234ce34196a71224354327a575705576c1d7d6c1931597c0945a7156c2d162a"
    },
    {
-    "height": 110,
-    "in": 50000000000,
+    "height": 111,
+    "in": 10000000000,
     "lp_out": {
      "4": {
       "1": 372677996249
      }
     },
     "out": {
-     "2": 49000000000
+     "2": 9000000000
     },
     "pool_adds": [
      {
@@ -1910,11 +2523,11 @@
       "2": 49166666666668790
      }
     },
-    "txid": "f4bf82c72d2a13e8b4ef93736d471c75e2507bc13510c2c11f44fb2cd4b45e03"
+    "txid": "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6"
    },
    {
-    "height": 111,
-    "in": 40000000000,
+    "height": 112,
+    "in": 0,
     "lp_in": {
      "4": 22360679774997
     },
@@ -1924,7 +2537,7 @@
      }
     },
     "out": {
-     "1": 69999999999
+     "1": 29999999999
     },
     "pool_removes": [
      {
@@ -1944,10 +2557,10 @@
       "1": 74999999999998882
      }
     },
-    "txid": "ac6d2b02c210b0694814a7881a316406df5a6bf0b753f82b74b777af83046ec6"
+    "txid": "4d60764c05e14428b449f37c9323aecf25fc10629796eea38278e3c88457a364"
    },
    {
-    "height": 111,
+    "height": 112,
     "in": 0,
     "lp_in": {
      "4": 372677996249
@@ -1966,10 +2579,10 @@
       "token": 4
      }
     ],
-    "txid": "6d646207437a2fc7946816d70ed95eae435271c3fa8a81ac5d5d5199b11a0912"
+    "txid": "742fd952aba2e5588ab7ea903c9f05432ef663a31fe822dd31291e31d81e32fd"
    },
    {
-    "height": 112,
+    "height": 113,
     "in": 0,
     "lp_in": {
      "4": 372677996249
@@ -1980,37 +2593,37 @@
      }
     },
     "out": {},
-    "txid": "4fb57c002e1d3289d675c114535a53a0882beb4cafac9d4f99b20ee03deda37f"
-   },
-   {
-    "height": 113,
-    "in": 0,
-    "malformed": "SWAP direction must be 0 or 1",
-    "out": {},
-    "txid": "e4d4b5a50be31e730900b4c75b218f8df764efda8793600805af8d50bf046d93"
-   },
-   {
-    "height": 113,
-    "in": 0,
-    "malformed": "truncated varint",
-    "out": {},
-    "txid": "eab3c6b17a73e0a8a0b11d81dd70a84eaf1e1dcdaf3b3a7b35f68d8bf76f7f91"
-   },
-   {
-    "height": 113,
-    "in": 0,
-    "malformed": "unknown section 10",
-    "out": {},
-    "txid": "4b6e3684ae72267fe1d96e215a458a84c050bb70eefee0760b76c251a0b9fdaa"
+    "txid": "8ab8c63cfc1e6b029ac5f2a9c0658528b0612e17a04c3f896530de36fd89c9d6"
    },
    {
     "height": 114,
-    "in": 69999999999,
+    "in": 0,
+    "malformed": "SWAP direction must be 0 or 1",
+    "out": {},
+    "txid": "d5fc2303dbc5df686227617e1f2639bd6f1134d47761a5615ad2f58ece5b510b"
+   },
+   {
+    "height": 114,
+    "in": 0,
+    "malformed": "truncated varint",
+    "out": {},
+    "txid": "699efe33f10f98ebb50cb3bd9d50c7c15b82ac247ffd122c9ebe2e01af5d6d94"
+   },
+   {
+    "height": 114,
+    "in": 0,
+    "malformed": "unknown section 10",
+    "out": {},
+    "txid": "d9599fcd56900ffc3caa43f94d4a408c2d011c6507eff76b7cd411344eda9f90"
+   },
+   {
+    "height": 115,
+    "in": 29999999999,
     "lp_in": {
      "4": 11553017883748
     },
     "out": {
-     "1": 101000000000
+     "1": 61000000000
     },
     "pool_removes": [
      {
@@ -2030,10 +2643,10 @@
       "1": 100833333333331210
      }
     },
-    "txid": "39393c8f27e492c4126bc1e1e2079c64a2f585e46ee1a5c47e1f7e44a957a07c"
+    "txid": "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981"
    },
    {
-    "height": 114,
+    "height": 115,
     "in": 0,
     "out": {},
     "pool_removes": [
@@ -2044,10 +2657,10 @@
       "token": 1
      }
     ],
-    "txid": "e48bdf6891f162a82e2b762d1783fb4e42591aae2363b712a35a83253fa371ca"
+    "txid": "645c7592e61ca798ea38450f56324cc84ac0a9baf5e2d4295a0481d133569fba"
    },
    {
-    "height": 115,
+    "height": 116,
     "in": 0,
     "out": {},
     "swaps": [
@@ -2059,25 +2672,25 @@
       "token": 4
      }
     ],
-    "txid": "0b90bace55399f0c01c4b9c8996db4677f78968bdae4c7088d1b754f805faece"
+    "txid": "1c1319857763146e69ab9c28fc50ad47f911cb306b595552723a69d1fbccdbcc"
    }
   ],
   "multi": {
    "lp_balances": {},
    "token_balances": {
     "1": {
-     "25fa1017720a54cd71cffe45624ac38b25cff99ae8ecfbf85a463a39666522f7:0": 10000000000,
-     "84a6e43be7e7188257b363d1a79fac2700a1a4e4f720c4b602e6173ea1545002:1": 270245677,
-     "a012d0780e259379c0e07e0ee338751795c2cb980982acfb65d451bc7d104417:1": 3000000000,
-     "a97e8e2924a5f0a15a98056c084fff1c6566c8ba83a516b1d51609e77852a736:1": 6000000000,
-     "d315ce03dab8f5d1b82ee9b169d82c7e3fda981d18602144bfe71e1114bce0ca:2": 10000000000
+     "475d90747b476a44306b96115017cd0540df3b835b319b3e048a0e1312bf2cc8:0": 10000000000,
+     "6a0606638f5721f2913544ecff5bc7b3d75aae4e1973889e64e9a812eed7fe48:1": 3000000000,
+     "79042b0589409ac4e5b5d5ea668381f9649c89e67f3402408e53cdf9f7ac61cf:2": 10000000000,
+     "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e:1": 270245677,
+     "fa3f2048dc4b42b531325bbbe32820f73680e5f27778fd5282e82d3955b60f21:1": 6000000000
     },
     "3": {
-     "242abae269717ee4e34b11d608d2aab0a6a49db2f9eb8be4f1757ca47f23598a:1": 20000000000
+     "a1017f4809958d42b54d2416b4fd81b86a10309685f35b0809b27786e1b2fce1:1": 20000000000
     },
     "4": {
-     "39393c8f27e492c4126bc1e1e2079c64a2f585e46ee1a5c47e1f7e44a957a07c:1": 100833333333331210,
-     "f4bf82c72d2a13e8b4ef93736d471c75e2507bc13510c2c11f44fb2cd4b45e03:2": 49166666666668790
+     "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6:2": 49166666666668790,
+     "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981:1": 100833333333331210
     }
    },
    "tokens": [
@@ -2085,8 +2698,8 @@
      "claim_work": 0,
      "claims": 3,
      "deploy_cost": 50000000000,
-     "deploy_height": 102,
-     "deploy_txid": "a099a5911147cb0777d1c03e66638d1d52a874d77d00a30c9accbc3d6c02c2b5",
+     "deploy_height": 103,
+     "deploy_txid": "53b0e4c68c96c88c058749f8559d483068fe2781bbda26e4ecf884105d076841",
      "divisibility": 2,
      "halving_claims": 0,
      "id": 1,
@@ -2110,9 +2723,9 @@
     {
      "claim_work": 0,
      "claims": 0,
-     "deploy_cost": 1000000000000,
-     "deploy_height": 102,
-     "deploy_txid": "0b9cd4538d51aadc73c4fe1a8eee1a732123d3e18c5b070187e11b7d991ab68a",
+     "deploy_cost": 10000000000,
+     "deploy_height": 103,
+     "deploy_txid": "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1",
      "divisibility": 0,
      "halving_claims": 0,
      "id": 2,
@@ -2127,18 +2740,18 @@
       "lp": 0,
       "open": false,
       "token": 0,
-      "work": 1000000000000
+      "work": 10000000000
      },
      "reward": 5000000000,
      "start_difficulty": 1,
-     "ticker": "X"
+     "ticker": "XCOIN"
     },
     {
      "claim_work": 1000000000,
      "claims": 1,
      "deploy_cost": 100000000000,
-     "deploy_height": 102,
-     "deploy_txid": "572edb9591cceb92e1af70d71a0c506a57455dcae22a61a913b535aab5f4ce76",
+     "deploy_height": 103,
+     "deploy_txid": "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14",
      "divisibility": 0,
      "halving_claims": 0,
      "id": 3,
@@ -2163,8 +2776,8 @@
      "claim_work": 0,
      "claims": 2,
      "deploy_cost": 50000000000,
-     "deploy_height": 102,
-     "deploy_txid": "8f1d247950507f6fada33abcd14b68e357e2e06aa864a591962eeff06c7cf384",
+     "deploy_height": 103,
+     "deploy_txid": "0892e101c852d4aab2ded54021c934145677a39b490a57f0b6c8157ab923d401",
      "divisibility": 0,
      "halving_claims": 1,
      "id": 4,
@@ -2189,76 +2802,98 @@
   },
   "summary": {
    "burned": 0,
-   "claims": 18,
-   "coins": 8,
+   "claims": 40,
+   "coins": 15,
    "epoch": 0,
-   "height": 115,
-   "minted": 1800000000000,
+   "height": 116,
+   "minted": 400000000000,
    "next_bits": "1e100000",
-   "supply": 658638063504
+   "supply": 248638063504
   }
  },
  "labels": {
   "05860aa957f7ed4665763daf09de19b952ee46585ec1411423d9b8bc6fe91030": "work claim 2",
-  "05d6b017fa2a0730d331c33c82ea948773a87988562a8ddca37745a4839e3989": "HALF claim 1",
-  "0b3b48545478b85047d548502fe9a4254b59cf14ff1c2288eeac9f1f3dc67c22": "DOGE claim more 1",
-  "0b90bace55399f0c01c4b9c8996db4677f78968bdae4c7088d1b754f805faece": "swap on closed HALF pool",
-  "0b9cd4538d51aadc73c4fe1a8eee1a732123d3e18c5b070187e11b7d991ab68a": "deploy X",
-  "11e2a4e9c531c23cfbc6270bf567cad34db511dac2f93c2299dfff8d8811c6a6": "duplicate ticker",
+  "075ee21f9cfd2f96ee64431b9c15fdea434993ec6a7c6f4972f8020d09ab59d6": "work claim 18",
+  "0892e101c852d4aab2ded54021c934145677a39b490a57f0b6c8157ab923d401": "deploy HALF",
+  "11e5075cac0d76b87cdef3032c070fc81c85e19cbb5fda5c32aa3cb072f657e9": "no WORK for deploy",
   "13ccc1419047a31962f7e570106d40623649c3cd51037f8e85e3223c9161a9dd": "work claim 17",
-  "16518b243b44743fa055afc8471dc63834a867625ab3ba9d8ffb29890af657c8": "divisibility 9",
-  "181473bb04742f3e1951b726d87c7bb9ba4e203445f18ea62d69b7957eda2ed5": "WORK proof offered for DOGE",
+  "16fa0a5326964cbacd6c9fbd368c7c8fcb51db26b76ad8bc38a0ebe507875b43": "work claim 34",
   "1be6b6330df9de45dca14289a7435b39b7204de81771efbdf8b13c0532e10794": "work claim 6",
-  "242abae269717ee4e34b11d608d2aab0a6a49db2f9eb8be4f1757ca47f23598a": "FEE claim with WORK",
-  "25fa1017720a54cd71cffe45624ac38b25cff99ae8ecfbf85a463a39666522f7": "DOGE no message",
-  "2f44b1f04f6a6395ba16c6d609c574b54ddafc6ca5a2691df88dc108e80c81f1": "token claim DOGE",
-  "345820be0f35bbc7aef7413a642eaf283f4d2e0af11c4bcc0269e7c463729bd3": "DOGE solution claimed again",
-  "39393c8f27e492c4126bc1e1e2079c64a2f585e46ee1a5c47e1f7e44a957a07c": "remove all HALF LP",
+  "1c1319857763146e69ab9c28fc50ad47f911cb306b595552723a69d1fbccdbcc": "swap on closed HALF pool",
+  "1f69cec4cb85cc319930712a24cc21bcb8f91f49eece65a6cca085ff95b406da": "work claim 32",
+  "20503f948b01c6a4e2c8282fee02b1d5f6250c89b658087c66ebdd1ed405bfa7": "divisibility 9",
+  "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6": "proportional add",
+  "23dc785c4e9c028b7869a1e7ef40bd621331baa4799dae24291f9b14ebcf1019": "HALF claim 2",
+  "282a935b27e6484c9d5ab5900b86c4b5f13bb31305d18e7fe840eec210b199b8": "ticker length 13",
+  "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1": "deploy X",
+  "32a5f63c5ee86b1e9f7faf0301eee9756c7725895d5183fa3c4464c5feb57360": "DOGE claim more 0",
+  "362fdf78c4eeac33887c8b95d1d6c0bb58e29e4ad39d0de92763094fb71d48a9": "claim for token 0",
   "4029b7fa39f41a76818c346d842fa257d4c783c2756d0a639b0fd21c295521a7": "work claim 3",
-  "40e966bea6e27f65d5fddeeec581b76086cc750c2611e7683cb6ccfad7a82f3d": "lowercase ticker",
-  "4b6e3684ae72267fe1d96e215a458a84c050bb70eefee0760b76c251a0b9fdaa": "unknown section 10",
-  "4fb57c002e1d3289d675c114535a53a0882beb4cafac9d4f99b20ee03deda37f": "LP moves",
+  "435ea6802c6a89cf0e4fc04fd79a8c1ce2655756b532f72637f3beadc9d50edd": "work claim 36",
+  "475d90747b476a44306b96115017cd0540df3b835b319b3e048a0e1312bf2cc8": "DOGE no message",
+  "4cf6673f456f1ea79230728a6a6cf4a5433b6fa936ed46e45f282f5d939d96fc": "work claim 28",
+  "4d60764c05e14428b449f37c9323aecf25fc10629796eea38278e3c88457a364": "remove half LP",
+  "53b0e4c68c96c88c058749f8559d483068fe2781bbda26e4ecf884105d076841": "deploy DOGE",
   "54671250517a3e845e2807c4c887742c927f22ed7b67ddba70a3405b967fab06": "work claim 0",
-  "572edb9591cceb92e1af70d71a0c506a57455dcae22a61a913b535aab5f4ce76": "deploy FEE",
-  "5ae4722d462f8149a434c850e1ee76f96432592371ea70a1b2989049d68c9d9b": "no WORK for deploy",
-  "636f9af408a93aaaff6e5feab89c5ef82ba0012c095d7d6601f28f1437b6c878": "claim for token 9",
-  "6428a2cebc6a7be62c1031905ad6fe51013acfab820e5e284b435669b1e0bc36": "swap on closed pool",
-  "6d646207437a2fc7946816d70ed95eae435271c3fa8a81ac5d5d5199b11a0912": "remove too much LP",
-  "72cad1856149a050149fbc8009aa73885a11f4a15992e2f8b82f7764a7aa8922": "DOGE proof offered as WORK claim",
+  "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981": "remove all HALF LP",
+  "5b9f0686ba52224ef766ed399e98731f1f526cd1290f94a3fd4cb5865501080c": "lowercase ticker",
+  "61f1a728ed318f83ed82736d6697af681fa3900576f2d523df4b3624a5c777b3": "swap without WORK",
+  "645c7592e61ca798ea38450f56324cc84ac0a9baf5e2d4295a0481d133569fba": "remove from protocol-locked DOGE pool",
+  "69418c5e2d083a63eca4135fd827790cf2b3ffecfe348bab830a2b6ffe1a31b7": "DOGE solution claimed again",
+  "699efe33f10f98ebb50cb3bd9d50c7c15b82ac247ffd122c9ebe2e01af5d6d94": "truncated pool add",
+  "6a0606638f5721f2913544ecff5bc7b3d75aae4e1973889e64e9a812eed7fe48": "swap slippage",
+  "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14": "deploy FEE",
+  "70f9e295b2a0acbc139b33fd12456683dd7ca37b82a55e04416354116b85d4ff": "work claim 20",
+  "710a8da547d1bdd5218876ef10c7248665c9e3cfb8bcd289b3031d5e168a370b": "claim for token 9",
+  "742fd952aba2e5588ab7ea903c9f05432ef663a31fe822dd31291e31d81e32fd": "remove too much LP",
   "766f2817d12872269b245033d3f3beafeea6d1abe712ae641aba4efc56b40795": "work claim 12",
-  "7dcfcf0330ffb922590fa0853060115ca2fb029009971d63ada9718d3bf7aa18": "open HALF pool",
+  "79042b0589409ac4e5b5d5ea668381f9649c89e67f3402408e53cdf9f7ac61cf": "legacy pointer routes DOGE",
+  "7e3f871585e4e87062f187d7b95e0c7665247a2e72eff08bb81c7b67fbaff4e1": "work claim 37",
+  "7ec226f9ee652ba1f4a64bf118a68bded2a15817c9767decd3123b53385c559b": "DOGE edict + pointer",
   "7f75c754c516dec5716386b469137ce6cd2aae58782935cec753695d83138d17": "work claim 4",
   "848b3954a54c1341b934f48bb018f892146b90a71652813f1324d17df70e54b9": "work claim 5",
-  "84a6e43be7e7188257b363d1a79fac2700a1a4e4f720c4b602e6173ea1545002": "swap WORK to DOGE",
+  "84d2f05f94137bcc3382ea3db90a2338232f9d5bbd5655a0ea15002494e7a975": "HALF claim 1",
   "8574d9651c23f783aba2196eed09872455a319f051afacdc790b2b113b67e198": "work claim 10",
-  "870c5511da4d2f6e6d5f30e36c29565615ea2a829bcd6284b7ab3994a4beb387": "ticker length 13",
-  "8f1d247950507f6fada33abcd14b68e357e2e06aa864a591962eeff06c7cf384": "deploy HALF",
-  "930aeab7c1c1c0e19eafe40a244454de461bde2a87166e0501ad8a0dc3e67370": "swap without WORK",
+  "867c252102d14438426b4ac94fcfe82a4919b5f23a8ee1ebf9530fa03e37ddc7": "work claim 31",
+  "8780664c51266e6e9e5ef296ce063e3611d754ae3df7f77bfdaa4a8de30574f1": "swap on closed pool",
+  "88ac5c00380e47963fb65291e412c7ac83f4e4c68a93edc898139f8945068a79": "reserved WORK",
+  "89fa9f9ef3878c5ffb8cf0caeac37b49c4f29e1aad2c7b726679118e693040a3": "work claim 19",
+  "8ab8c63cfc1e6b029ac5f2a9c0658528b0612e17a04c3f896530de36fd89c9d6": "LP moves",
+  "8cf38b50ee63cada9cd5329b86c2041f562aeed0ef7f73138092d6d9a3315b82": "WORK proof offered for DOGE",
+  "90055d0baec6c09949829e8caf3832029f2a6f37255c00fb1e8063ab73a82a4d": "token claim DOGE",
+  "9650d4a3710ac2269a547ecf6b3b60c761f9163be4651848bdf4216a5081e0d6": "work claim 39",
   "98ad771caa11cc229c50821fe5280be8a0792459809157e950195483d6e04120": "work claim 7",
-  "9984afa572ef24bd50feebdc8983de8d68e9f089ed0155daabad9522972683b9": "claim for token 0",
-  "a012d0780e259379c0e07e0ee338751795c2cb980982acfb65d451bc7d104417": "swap slippage",
-  "a099a5911147cb0777d1c03e66638d1d52a874d77d00a30c9accbc3d6c02c2b5": "deploy DOGE",
-  "a97e8e2924a5f0a15a98056c084fff1c6566c8ba83a516b1d51609e77852a736": "swap DOGE to WORK",
-  "ac6d2b02c210b0694814a7881a316406df5a6bf0b753f82b74b777af83046ec6": "remove half LP",
+  "9afccc00addcd28e28b3079f2af86526278ed8cd767ade965ef4e242b473fc18": "work claim 24",
+  "a1017f4809958d42b54d2416b4fd81b86a10309685f35b0809b27786e1b2fce1": "FEE claim with WORK",
+  "a597296ab5033fb02613b68c39bee2f7b669434c0bb6e3737fbd5c2410036bcd": "DOGE claim after mint-out",
+  "ab7090f649ce892fa9063bfe2bfd4683015c76fa0a608b3509ff96dfafdfa938": "duplicate ticker",
   "b08cd62ef9b1d63a86d7cfcd49091d3cb99bebbdedc9c0b5e3620b6949964cd0": "work claim 14",
   "b75d294e702dbcbae4d4c54de3e4c4a9f260a71ca06daf5434200212550821ef": "work claim 1",
+  "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e": "swap WORK to DOGE",
   "bcdc195f38f1b0d99e67653c95482726774a513501b500d49e14fb1e2dda27c5": "work claim 15",
-  "bd82f469605c720d0150342a617e73c494d90fce077d7dc95dec74ae5c70c40a": "FEE claim without WORK",
-  "c3dda0f3ed4515167c56be99e77946c21bddf4f50b9f4fb3d5cdb11b61291d5d": "DOGE edict + pointer",
-  "c8714bc8915e7917a912e398f3f83b5e97efb71cbe8d6a22172eb666d0850e96": "HALF claim 2",
-  "ca55fd3fd01ed3720ca698888aab17c960a958233e62b31a58da4baafb204044": "reserved WORK",
+  "bd9368ec17a07bfd641fd17ea187c898c3df9edf116a8465c8eb203a223dfa34": "work claim 22",
+  "cb2e1259017290708fa5059daedb1dac1dd144fec2c40390b9dd72a45afcf416": "work claim 21",
   "cbc238e7c03c50874ca7acb19245ccb2745858e8d29d1936bed84c18b8061bdf": "work claim 8",
   "cf7088f0733c3d57c7d854b3b8998cc45edcf17d178eb738534e4ec34b393f05": "work claim 9",
-  "cf92deb81825dcfd0f3a391cb40339e991da9e3d148119a778681ee0643fc95a": "DOGE claim after mint-out",
-  "d315ce03dab8f5d1b82ee9b169d82c7e3fda981d18602144bfe71e1114bce0ca": "legacy pointer routes DOGE",
-  "d8068e574d130a9ce7d996cd3ac77913140a6402baf9d6b4322b6cfc6cd22d85": "DOGE claim more 0",
+  "d33d6bb60059d9c02303191398e1cfa9e7b44bf4a8f10710464cabce8a140a54": "DOGE proof offered for FEE",
+  "d4e209f63fe3037c7f8b071a5dd11fd084e03e78f16343264cb4ce31160c8969": "work claim 27",
+  "d56e58a6b8e46bd520cdb61140c78e2bc1e640ddcc3438392e046a69c43ad2aa": "work claim 26",
+  "d5fc2303dbc5df686227617e1f2639bd6f1134d47761a5615ad2f58ece5b510b": "swap direction 2",
+  "d9599fcd56900ffc3caa43f94d4a408c2d011c6507eff76b7cd411344eda9f90": "unknown section 10",
+  "da3846f8cfcb20865001797cb748a20bdb484796073ec18130e9cdecb8b62b33": "work claim 38",
   "dc5f4e2cf2550d38c8c2b0ec6244897f1c753c771ece3517912ee177dda08a2d": "work claim 11",
-  "e48bdf6891f162a82e2b762d1783fb4e42591aae2363b712a35a83253fa371ca": "remove from protocol-locked DOGE pool",
-  "e4d4b5a50be31e730900b4c75b218f8df764efda8793600805af8d50bf046d93": "swap direction 2",
-  "eab3c6b17a73e0a8a0b11d81dd70a84eaf1e1dcdaf3b3a7b35f68d8bf76f7f91": "truncated pool add",
+  "e21a847ed3cdec477b90ba2d8a9169d7b9a64880726ba7e04af83d9ff15fa24f": "work claim 23",
+  "e39fa3c8490aed8dc183fabfaf077d78d7c8805a273956f465373ae9647b8663": "FEE claim without WORK",
+  "e3c4f18c19566862d19eef762c3c9a5896ed5745792cd3fd6b841aa2e1c39c83": "work claim 30",
+  "e52861799cb8dc69a03754215b0af062e1033637b2d86cb10fc0921fb266041b": "work claim 29",
+  "e5cbff0d27ba34306b1aaf646f512c29c99a3f92993742a4f2bee454d3993cf6": "work claim 35",
+  "e73d0fb281dcbe38b53b1cb6d3887531ef88d23263676f93e1ff5bb48b8b3eba": "DOGE proof offered as WORK claim",
   "eb2cee6899a59f7e364162eb6f14f0b4f35420794589e1415886dd8fcfbe6f80": "work claim 13",
-  "eb51433f4f075bbd4e84e49cf6c0857382c291f3078ec33ad225457ccf81f881": "DOGE proof offered for FEE",
-  "f4bf82c72d2a13e8b4ef93736d471c75e2507bc13510c2c11f44fb2cd4b45e03": "proportional add",
+  "ebf7b4571fb1e0cf46c9187adb86b3f0968a08bd78cd497f1f0014ddf19586a1": "work claim 33",
+  "f234ce34196a71224354327a575705576c1d7d6c1931597c0945a7156c2d162a": "open HALF pool",
+  "f61a225c931ad0bb5ccb0f4c1fd7f2c7dfff650b214def7f1bac49eddf5b14b6": "DOGE claim more 1",
+  "fa3f2048dc4b42b531325bbbe32820f73680e5f27778fd5282e82d3955b60f21": "swap DOGE to WORK",
+  "fd4c69954e39e0cdfefc450283022c5b6f8b48ffafb993fdc44a34c6ff4c4a50": "work claim 25",
   "fea3b8096d9f424aa7aeed1cf2b45fe1235f2005d58828d6f4009213e150e9c3": "work claim 16"
  },
  "launch": 100,
