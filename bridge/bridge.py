@@ -20,6 +20,8 @@ import argparse, asyncio, base64, copy, hashlib, json, math, os, re, struct, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reference"))
 import dogepow as d  # noqa: E402
 import indexer as ref  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pps as pps_mod  # noqa: E402
 
 B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 # Address version bytes: (P2PKH, P2SH) per network.
@@ -133,6 +135,21 @@ class Bridge:
         self.ix_hash = None          # hash of the block self.ix last indexed (to notice reorgs)
         self.checkpoint = None       # (copy of the index, its block hash) some blocks back, to rewind to on a reorg
         self.tip_height = None
+        self.tip_info: dict | None = None
+        self._tok_cache: dict[str, tuple[float, dict | None]] = {}
+        self.pps_wake = asyncio.Event()
+        self.pps = pps_mod.PpsEngine(
+            network=args.network,
+            wallet_path=args.pps_wallet,
+            db_path=args.pps_db,
+            node_call=self.node.call,
+            get_tip=self.get_tip_info,
+            get_token_info=self.get_token_info,
+            tde_client=pps_mod.TdeClient(args.tde_url, args.tde_api_key),
+            launch_height=args.launch if args.launch is not None else (ref.MAINNET_LAUNCH if args.network == "mainnet" else 0),
+            fee_bps=args.pps_fee_bps,
+        )
+        log(f"PPS enabled ({args.pps_fee_bps / 100:.2f}% fee); pool payout address: {self.pps.wallet.address}")
         # Claims wait here and go out in the background: never more than --max-claims-per-block of
         # ours waiting in the mempool at once (only MAX_PER_BLOCK claims count per block, so the next
         # block can't be handed more), never after their anchor has gone stale, and never past the
@@ -158,11 +175,12 @@ class Bridge:
                     b = await asyncio.to_thread(self.node.call, "getblock", tip)
                     last = tip
                     bits = self.bits
+                    self.tip_height = b["height"]
+                    self.tip_info = {"height": b["height"], "hash": tip, "time": b["time"]}
                     if self.ix and b["height"] < self.args.launch:
                         log(f"waiting for the launch: block {self.args.launch:,}, {self.args.launch - b['height']:,} to go; no work handed out before it")
                         await asyncio.sleep(self.args.poll)
                         continue
-                    self.tip_height = b["height"]
                     self.wake.set()
                     if self.ix:
                         await asyncio.to_thread(self.follow, b["height"])
@@ -181,6 +199,119 @@ class Bridge:
             except Exception as e:  # keep serving the last job; the node may be busy
                 log("tip check failed:", type(e).__name__, str(e)[:120])
             await asyncio.sleep(self.args.poll)
+
+    def get_tip_info(self) -> dict | None:
+        if self.tip_info is not None:
+            return self.tip_info
+        try:
+            tip = self.node.call("getbestblockhash")
+            b = self.node.call("getblock", tip)
+            self.tip_height = b["height"]
+            self.tip_info = {"height": b["height"], "hash": tip, "time": b["time"]}
+            return self.tip_info
+        except Exception:
+            return None
+
+    def get_block_info(self, height: int) -> dict | None:
+        for j in self.jobs.values():
+            if j.height == height:
+                return {"height": j.height, "hash": j.prev_internal[::-1].hex(), "time": j.time}
+        try:
+            h = self.node.call("getblockhash", height)
+            b = self.node.call("getblockheader", h)
+            return {"height": height, "hash": h, "time": b["time"]}
+        except Exception:
+            return None
+
+    def get_token_info(self, token_ref: int | str) -> dict | None:
+        key = str(token_ref).strip().upper()
+        if key in ("0", "WORK"):
+            p = ref.PARAMS.get(self.args.network, ref.PARAMS["mainnet"])
+            if self.ix is not None and self.tip_height is not None and self.tip_height >= self.args.launch:
+                t = self.ix.target_for_anchor(self.tip_height) or self.ix.targets[-1]
+                reward = self.ix.reward(self.ix.claims)
+                bits = d.target_to_bits(t)
+                full_target = d.bits_to_target(bits)
+            else:
+                bits = self.current.bits if self.current else self.bits
+                full_target = d.bits_to_target(bits)
+                reward = p["reward"]
+            return {
+                "token_id": 0, "ticker": "WORK", "divisibility": 8,
+                "reward": reward, "per_claim": reward,
+                "full_target": full_target, "bits": bits,
+                "claim_work": 0, "minted_out": False,
+            }
+        # Check reference indexer first if active
+        if self.ix is not None:
+            tid = int(key) if key.isdigit() else self.ix.by_ticker.get(key)
+            if tid and tid in self.ix.tokens:
+                tok = self.ix.tokens[tid]
+                t = tok["targets"][-1]
+                bits = d.target_to_bits(t)
+                return {
+                    "token_id": tid, "ticker": tok["ticker"], "divisibility": tok["divisibility"],
+                    "reward": self.ix.tok_reward(tok), "per_claim": tok["per_claim"],
+                    "full_target": d.bits_to_target(bits), "bits": bits,
+                    "claim_work": tok["claim_work"], "minted_out": tok["claims"] >= tok["max_claims"],
+                }
+        # Fallback to TDE API with 10s cache
+        now = time.time()
+        cached = self._tok_cache.get(key)
+        if cached and now - cached[0] < 10.0:
+            return cached[1]
+        try:
+            tde = self.pps.tde
+            tok = tde.get(f"/dogepow/token/{key}")
+            if not tok or "id" not in tok:
+                self._tok_cache[key] = (now, None)
+                return None
+            tid = int(tok["id"])
+            div = int(tok.get("divisibility", 8))
+            per_claim = int(tok.get("perClaim", tok.get("per_claim", 0)))
+            max_claims = int(tok.get("maxClaims", tok.get("max_claims", 0)))
+            claims = int(tok.get("claims", 0))
+            halving = int(tok.get("halvingClaims", tok.get("halving_claims", 0)))
+            reward = (per_claim >> (claims // halving)) if (halving > 0 and (claims // halving) < 64) else (0 if halving > 0 else per_claim)
+            tip = self.get_tip_info()
+            bits = self.bits
+            full_target = d.bits_to_target(bits)
+            if tip:
+                try:
+                    tgt = tde.get(f"/dogepow/token/{tid}/target/{tip['height']}")
+                    if tgt and tgt.get("compactBits"):
+                        bits = int(tgt["compactBits"], 16)
+                        full_target = int(tgt["targetHex"], 16) if tgt.get("targetHex") else d.bits_to_target(bits)
+                except Exception:
+                    if tok.get("targetHex"):
+                        full_target = int(tok["targetHex"], 16)
+                        bits = d.target_to_bits(full_target)
+            res = {
+                "token_id": tid, "ticker": str(tok["ticker"]), "divisibility": div,
+                "reward": reward, "per_claim": per_claim,
+                "full_target": full_target, "bits": bits,
+                "claim_work": int(tok.get("claimWork", tok.get("claim_work", 0))),
+                "minted_out": max_claims > 0 and claims >= max_claims,
+            }
+            self._tok_cache[key] = (now, res)
+            return res
+        except Exception:
+            return None
+
+    async def pps_auto_claimer(self):
+        # Periodically claim queued PPS full-difficulty solutions using the pool hot wallet.
+        while True:
+            try:
+                await asyncio.wait_for(self.pps_wake.wait(), timeout=30.0)
+            except asyncio.TimeoutError:
+                pass
+            self.pps_wake.clear()
+            try:
+                n = await asyncio.to_thread(self.pps.auto_claim_queued_solutions)
+                if n:
+                    log(f"PPS auto-claimer broadcast {n} pool claim(s)")
+            except Exception as e:
+                log("PPS auto-claimer check failed:", type(e).__name__, str(e)[:120])
 
     def follow(self, height: int):
         """Bring the reference index to `height`. After a reorg, go back to the checkpoint (an index
@@ -536,18 +667,23 @@ def write_json(path: str, obj):
 
 
 class Client:
-    def __init__(self, bridge: Bridge, reader, writer):
+    def __init__(self, bridge: Bridge, reader, writer, default_pps: bool = False):
         self.b, self.r, self.w = bridge, reader, writer
         self.peer = writer.get_extra_info("peername")
         self.en1 = bridge.new_en1()
         self.mask = 0
         self.diff = bridge.args.share_difficulty
         self.payout = None  # (address, script_type, hash160)
+        self.default_pps = default_pps
+        self.pps_mode = default_pps
+        self.token_id = 0
+        self.ticker = "WORK"
         self.subscribed = False
         self.window = []  # share times, for vardiff
         # share difficulty in effect when each job was sent: a miner applies a new difficulty from its
         # next job, so shares on older jobs are judged by the difficulty they were mined at
         self.job_diff = {}
+        self.job_bits = {}
         self.submitted = False  # a share came in: the miner can no longer choose its own difficulty
         self.stats_addr = None  # the address as the miner typed it, and its worker in the pool statistics
         self.worker = None
@@ -561,13 +697,27 @@ class Client:
     def notify(self, job: Job, clean: bool):
         if not (self.subscribed and self.payout):
             return
-        _, st, h160 = self.payout
+        if self.pps_mode:
+            st, h160 = self.b.pps.wallet.script_type, self.b.pps.wallet.hash160
+        else:
+            _, st, h160 = self.payout
+        bits = job.bits
+        if self.token_id > 0:
+            cb1 = d.TOKEN_DOMAIN + struct.pack("<I", self.token_id) + d.coinb1(self.b.args.network, st, h160)
+            meta = self.b.get_token_info(self.token_id)
+            if meta and meta.get("bits"):
+                bits = int(meta["bits"])
+        else:
+            cb1 = d.coinb1(self.b.args.network, st, h160)
         self.job_diff[job.id] = self.diff
+        self.job_bits[job.id] = bits
         while len(self.job_diff) > KEEP_JOBS + 2:
-            self.job_diff.pop(next(iter(self.job_diff)))
+            old_k = next(iter(self.job_diff))
+            self.job_diff.pop(old_k, None)
+            self.job_bits.pop(old_k, None)
         self.send({"id": None, "method": "mining.notify", "params": [
-            job.id, job.stratum_prevhash(), d.coinb1(self.b.args.network, st, h160).hex(), d.COINB2.hex(), [],
-            f"{d.VERSION_BASE:08x}", f"{job.bits:08x}", f"{job.time:08x}", clean]})
+            job.id, job.stratum_prevhash(), cb1.hex(), d.COINB2.hex(), [],
+            f"{d.VERSION_BASE:08x}", f"{bits:08x}", f"{job.time:08x}", clean]})
 
     def set_difficulty(self, diff):
         self.diff = diff
@@ -626,7 +776,9 @@ class Client:
             self.reply(mid, True)
         elif method == "mining.authorize":
             raw = str(p[0] if p else "")
-            user = raw.split(".")[0]
+            pw = str(p[1] if len(p) > 1 else "").strip().lower()
+            parts = raw.split(".")
+            user = parts[0]
             shown = typed = user
             try:
                 st, h160 = decode_address(user, self.b.args.network)
@@ -641,13 +793,26 @@ class Client:
                 except ValueError:
                     self.reply(mid, False, [ERR_AUTH, f"username must be a Dogecoin {self.b.args.network} address ({e})", None])
                     return
+            self.pps_mode = self.default_pps or pw == "pps" or pw.startswith("mode=pps") or "mode=pps" in pw.split(",")
+            self.token_id = 0
+            self.ticker = "WORK"
+            w_name = worker_name(raw)
+            if len(parts) >= 2 and parts[1]:
+                cand = parts[1].strip().upper()
+                if cand and cand != "WORK":
+                    meta = self.b.get_token_info(cand)
+                    if meta and meta.get("token_id", 0) > 0:
+                        self.token_id = int(meta["token_id"])
+                        self.ticker = str(meta["ticker"])
+                        w_name = worker_name(".".join([user] + parts[2:])) if len(parts) >= 3 else cand
             self.payout = (user, st, h160)
             if self.stats_addr:
                 self.b.pool.disconnect(self.stats_addr, self.worker)
             self.stats_addr = typed
-            self.worker = self.b.pool.connect(typed, worker_name(raw), self.diff)
+            self.worker = self.b.pool.connect(typed, w_name, self.diff)
             self.reply(mid, True)
-            log("miner", self.peer, "pays to", shown)
+            mode_tag = f"PPS({self.ticker})" if self.pps_mode else f"SOLO({self.ticker})"
+            log("miner", self.peer, mode_tag, "pays to", shown)
             self.set_difficulty(self.diff)
             if self.b.current:
                 self.notify(self.b.current, clean=True)
@@ -678,9 +843,55 @@ class Client:
             b.pool.reject(self.stats_addr, self.worker)
             self.reply(mid, False, [20, "bad extranonce2, ntime or version", None])
             return
+        need = min(self.diff, self.job_diff.get(jid, self.diff))
+        bits = self.job_bits.get(jid, job.bits)
+        if self.pps_mode:
+            share_target = max(1, int(d.DIFF1_TARGET / need))
+            try:
+                res = b.pps.verify_and_record_share(
+                    address=self.payout[0],
+                    token_id=self.token_id,
+                    anchor_height=job.height,
+                    anchor_hash=job.prev_internal[::-1].hex(),
+                    anchor_time=job.time,
+                    version=version,
+                    ntime=ntime,
+                    en1=self.en1,
+                    en2=en2,
+                    nonce=nonce,
+                    bits=bits,
+                    share_target=share_target,
+                    source="stratum",
+                    allow_prelaunch=bool(b.args.no_launch),
+                )
+            except ValueError as e:
+                b.stats["rejected"] += 1
+                b.pool.reject(self.stats_addr, self.worker)
+                msg_s = str(e)
+                code = ERR_DUP if "Duplicate" in msg_s else (ERR_LOW if "difficulty" in msg_s else 20)
+                self.reply(mid, False, [code, msg_s, None])
+                return
+            b.stats["shares"] += 1
+            hit = bool(res["hitBlock"])
+            b.pool.share(self.stats_addr, self.worker, need, need, hit)
+            if self.worker is not None:
+                self.worker.difficulty = self.diff
+            self.reply(mid, True)
+            self.vardiff()
+            if hit:
+                b.stats["solutions"] += 1
+                b.pps_wake.set()
+                log(f"PPS SOLUTION ({self.ticker}) found by {self.payout[0]} on anchor {job.height}: {res['workHash'][:24]}... (queued for pool auto-claim)")
+            return
+
         _, st, h160 = self.payout
-        root = d.sha256d(d.preimage(b.args.network, st, h160, self.en1, en2))
-        hdr = d.header(version, job.prev_internal, root, ntime, job.bits, nonce)
+        if self.token_id > 0:
+            root = d.token_merkle_root(self.token_id, b.args.network, st, h160, self.en1, en2)
+            full_target = d.bits_to_target(bits)
+        else:
+            root = d.sha256d(d.preimage(b.args.network, st, h160, self.en1, en2))
+            full_target = job.target
+        hdr = d.header(version, job.prev_internal, root, ntime, bits, nonce)
         h = d.work_hash(hdr)
         key = d.sha256d(hdr)
         if key in job.seen:
@@ -688,27 +899,30 @@ class Client:
             b.pool.reject(self.stats_addr, self.worker)
             self.reply(mid, False, [ERR_DUP, "duplicate share", None])
             return
-        need = min(self.diff, self.job_diff.get(jid, self.diff))
         # a solution always counts, whatever the share difficulty
-        if h > job.target and h > int(d.DIFF1_TARGET / need):
+        if h > full_target and h > int(d.DIFF1_TARGET / need):
             b.stats["rejected"] += 1
             b.pool.reject(self.stats_addr, self.worker)
             self.reply(mid, False, [ERR_LOW, "low difficulty share", None])
             return
         job.seen.add(key)
         b.stats["shares"] += 1
-        b.pool.share(self.stats_addr, self.worker, need, d.DIFF1_TARGET / max(h, 1), h <= job.target)
+        b.pool.share(self.stats_addr, self.worker, need, d.DIFF1_TARGET / max(h, 1), h <= full_target)
         if self.worker is not None:
             self.worker.difficulty = self.diff
         self.reply(mid, True)
         self.vardiff()
-        if h <= job.target:
+        if h <= full_target:
             b.stats["solutions"] += 1
-            claim = d.op_return(d.claim_section(1, version, job.height, ntime, self.en1, en2, nonce))
+            if self.token_id > 0:
+                claim = d.op_return(d.token_claim_section(self.token_id, 1, version, job.height, ntime, self.en1, en2, nonce))
+            else:
+                claim = d.op_return(d.claim_section(1, version, job.height, ntime, self.en1, en2, nonce))
             entry = {
-                "found": int(time.time()), "address": self.payout[0], "anchor_height": job.height,
+                "found": int(time.time()), "address": self.payout[0], "token_id": self.token_id, "ticker": self.ticker,
+                "anchor_height": job.height,
                 "anchor_hash": job.prev_internal[::-1].hex(), "version": f"{version:08x}", "time": ntime,
-                "extranonce1": self.en1.hex(), "extranonce2": en2.hex(), "nonce": nonce, "bits": f"{job.bits:08x}",
+                "extranonce1": self.en1.hex(), "extranonce2": en2.hex(), "nonce": nonce, "bits": f"{bits:08x}",
                 "work_hash": key[::-1].hex(), "header": hdr.hex(),
                 "claim_outputs": [{"script": claim.hex(), "value": 0},
                                   {"script": payout_script(st, h160).hex(), "value": 1000000}],
@@ -718,7 +932,7 @@ class Client:
                 b.enqueue(entry)          # sent by Bridge.claimer, off the miners' connection
             else:
                 b.record(entry)
-                log(f"SOLUTION for {self.payout[0]} on anchor {job.height}: {key[::-1].hex()[:24]}... (recorded, not broadcast)")
+                log(f"SOLUTION ({self.ticker}) for {self.payout[0]} on anchor {job.height}: {key[::-1].hex()[:24]}... (recorded, not broadcast)")
 
     def vardiff(self):
         now = time.time()
@@ -758,6 +972,14 @@ async def main():
     ap.add_argument("--target-bits", help="protocol target as compact bits (overrides --difficulty), e.g. 1f400000")
     ap.add_argument("--solutions", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "solutions.jsonl"))
     ap.add_argument("--stats", help="pool statistics for the pool page, rewritten every 15 s (default: pool-stats.json next to --solutions)")
+    ap.add_argument("--pps-port", type=int, default=0, help="optional dedicated Stratum port that defaults to PPS mode (0 = disabled; port 3334 also accepts PPS via password=pps)")
+    ap.add_argument("--pps-http-bind", default="127.0.0.1", help="local bind address for the PPS HTTP JSON API")
+    ap.add_argument("--pps-http-port", type=int, default=3335, help="local HTTP port for the PPS JSON API (0 = disabled)")
+    ap.add_argument("--pps-wallet", default=os.environ.get("DOGEPOW_PPS_WALLET", pps_mod.DEFAULT_WALLET_PATH), help="path to PPS pool hot wallet JSON (outside git)")
+    ap.add_argument("--pps-db", default=os.environ.get("DOGEPOW_PPS_DB", pps_mod.DEFAULT_DB_PATH), help="path to PPS SQLite accounting database")
+    ap.add_argument("--pps-fee-bps", type=int, default=pps_mod.PPS_FEE_BPS, help="PPS pool fee in basis points (default 200 = 2%%)")
+    ap.add_argument("--tde-url", default=os.environ.get("TDE_API", "http://127.0.0.1:8787/v1"), help="The Doginals Explorer API base URL")
+    ap.add_argument("--tde-api-key", default=os.environ.get("TDE_API_KEY", ""), help="The Doginals Explorer API key")
     args = ap.parse_args()
     if not args.stats:
         args.stats = os.path.join(os.path.dirname(os.path.abspath(args.solutions)), "pool-stats.json")
@@ -772,10 +994,26 @@ async def main():
     if args.accept_mainnet_addresses and args.network == "mainnet":
         ap.error("--accept-mainnet-addresses is a test mode for regtest/testnet")
     bridge = Bridge(args)
-    server = await asyncio.start_server(lambda r, w: Client(bridge, r, w).run(), args.bind, args.port)
+    server = await asyncio.start_server(lambda r, w: Client(bridge, r, w, default_pps=False).run(), args.bind, args.port)
     log(f"DogePoW bridge on {args.bind}:{args.port} ({args.network}), protocol difficulty {args.difficulty:g}; solutions -> {args.solutions}")
-    async with server:
-        await asyncio.gather(server.serve_forever(), bridge.watch_tip(), bridge.claimer(), bridge.stats_writer())
+    tasks = [server.serve_forever(), bridge.watch_tip(), bridge.claimer(), bridge.stats_writer(), bridge.pps_auto_claimer()]
+    extra_servers = []
+    if args.pps_port > 0:
+        pps_stratum = await asyncio.start_server(lambda r, w: Client(bridge, r, w, default_pps=True).run(), args.bind, args.pps_port)
+        extra_servers.append(pps_stratum)
+        tasks.append(pps_stratum.serve_forever())
+        log(f"DogePoW PPS Stratum listener on {args.bind}:{args.pps_port}")
+    if args.pps_http_port > 0:
+        pps_http = await pps_mod.start_pps_http_server(bridge.pps, args.pps_http_bind, args.pps_http_port, get_block_info=bridge.get_block_info)
+        extra_servers.append(pps_http)
+        tasks.append(pps_http.serve_forever())
+        log(f"DogePoW PPS HTTP API on http://{args.pps_http_bind}:{args.pps_http_port}")
+    try:
+        async with server:
+            await asyncio.gather(*tasks)
+    finally:
+        for s in extra_servers:
+            s.close()
 
 
 if __name__ == "__main__":
