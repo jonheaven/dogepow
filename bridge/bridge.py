@@ -252,6 +252,15 @@ class Bridge:
                 self.record(e)
                 log(f"SOLUTION for {e['address']} on anchor {e['anchor_height']}: {e['work_hash'][:24]}... ({note})")
 
+    def lock_small_coins(self):
+        """Keep the wallet from paying claims with small coins: an inscription, Dune, Bone or WORK sits
+        on a coin of a few DOGE at most (0.001 / 0.01 / 0.1 is usual), and spending it as a fee would
+        lose what it carries. Only coins of --min-funding-coin DOGE or more fund claims."""
+        small = [{"txid": u["txid"], "vout": u["vout"]} for u in self.node.call("listunspent", 0)
+                 if float(u["amount"]) < self.args.min_funding_coin]
+        if small:
+            self.node.call("lockunspent", False, small)
+
     def still_unconfirmed(self, txids: list[str]) -> list[str]:
         """The txids still waiting in the mempool (a txid the node no longer has there was mined or dropped)."""
         left = []
@@ -267,6 +276,7 @@ class Bridge:
         """Send a claim from the node wallet. Returns (txid, network fee in DOGE)."""
         if self.args.network == "mainnet" and not self.args.spend_real_doge:
             raise RuntimeError("broadcasting on mainnet needs --spend-real-doge")
+        self.lock_small_coins()
         op = bytes.fromhex(entry["claim_outputs"][0]["script"])
         payload = op[2:] if op[1] < 0x4C else op[3:]
         outputs = {"data": payload.hex(), entry["address"]: 0.01}
@@ -480,6 +490,7 @@ async def main():
     ap.add_argument("--broadcast", action="store_true", help="send each claim from the node wallet")
     ap.add_argument("--spend-real-doge", action="store_true", help="allow --broadcast on mainnet (each claim spends real DOGE)")
     ap.add_argument("--max-fee", type=float, default=1.0, help="never send a claim whose network fee is above this (DOGE)")
+    ap.add_argument("--min-funding-coin", type=float, default=5.0, help="claims are paid only from wallet coins of at least this many DOGE (smaller coins may carry inscriptions or tokens)")
     ap.add_argument("--max-claims-per-block", type=int, default=20, help="claims sent per block; only MAX_PER_BLOCK (20) can count, the rest wait for the next block")
     ap.add_argument("--max-doge-per-day", type=float, default=100, help="stop sending claims once the last 24 h of claims cost this much DOGE (0 = no limit)")
     ap.add_argument("--accept-mainnet-addresses", action="store_true", help="regtest/testnet only: take a mainnet D/A address as the username (paid to the same key), so a miner set up for mainnet can be tested unchanged")

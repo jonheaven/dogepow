@@ -94,7 +94,9 @@ The bridge turns the Dogecoin chain into stratum jobs. It needs a Dogecoin node 
    Claims go out from a queue: never more than `--max-claims-per-block` (default 20, the protocol's
    per-block maximum) of them waiting in the mempool at once, so none is voided by the cap; a
    solution whose anchor goes stale while it waits is dropped unsent; and once the last 24 hours of
-   claims cost `--max-doge-per-day` (default 100 DOGE, 0 = no limit) the rest are dropped unsent. Each
+   claims cost `--max-doge-per-day` (default 100 DOGE, 0 = no limit) the rest are dropped unsent.
+   Claims are funded only from wallet coins of `--min-funding-coin` (default 5 DOGE) or more;
+   smaller coins, which may carry inscriptions or tokens, are locked. Each
    drop is logged and recorded in `solutions.jsonl` with its reason. After a reorg the bridge rewinds
    its index to a checkpoint 12+ blocks back (or reads again from the launch block if the reorg is
    deeper).

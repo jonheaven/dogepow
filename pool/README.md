@@ -60,6 +60,17 @@ sshd -T -C user=pooltunnel,host=x,addr=1.2.3.4 | grep -Ei 'gatewayports|permitli
 `ClientAliveInterval 30` makes the relay notice a dead tunnel within about 90 seconds, so the node PC
 can open a new one quickly.
 
+Through the tunnel every miner reaches the bridge from 127.0.0.1, so the bridge can't limit
+connections per miner itself. Limit them on the relay instead: in `/etc/ufw/before.rules`, right
+after the `-A ufw-before-input -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` line, add
+
+```
+-A ufw-before-input -p tcp --dport 3334 --syn -m connlimit --connlimit-above 20 --connlimit-mask 32 -j REJECT --reject-with tcp-reset
+```
+
+(and the same in `before6.rules` with `ufw6-before-input` and `--connlimit-mask 128`), then
+`ufw reload`. One address can then hold at most 20 connections, plenty for a farm of miners.
+
 ## 2. DNS
 
 An `A` record for each pool name, pointing at the relay, **DNS only**:
@@ -93,7 +104,16 @@ An `A` record for each pool name, pointing at the relay, **DNS only**:
    service without an admin prompt. Logs go to `pool\logs` (`DogePowPool.log`, `DogePowTunnel.log`,
    `solutions.jsonl`).
 
-3. The market shows the pool on `/dogepow` from `DOGEPOW_POOL_URL=stratum+tcp://pool.doginals.store:3334`
+3. **Fund the node wallet.** Claims are paid from the Dogecoin node's own wallet, so send it plain
+   DOGE (from an exchange or a wallet with no inscriptions on those coins) to an address of its own,
+   e.g. `dogecoin-cli getnewaddress dogepow-pool`. Keep only a few days of budget there: the service
+   needs the wallet unlocked. Back it up (`dogecoin-cli backupwallet <file>`) after creating the
+   address. The bridge pays only from coins of `--min-funding-coin` (5 DOGE) or more and locks smaller
+   ones, since a small coin may carry an inscription or tokens that a fee would lose, and its
+   payout outputs are locked too. At 0.01 DOGE plus about 0.003 DOGE fee per claim, 100 DOGE pays for
+   roughly 8,000 claims.
+
+4. The market shows the pool on `/dogepow` from `DOGEPOW_POOL_URL=stratum+tcp://pool.doginals.store:3334`
    in its `.env`.
 
 ## Testing without spending
