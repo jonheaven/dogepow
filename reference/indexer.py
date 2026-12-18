@@ -14,10 +14,10 @@ MAINNET_LAUNCH = 6504856  # SPEC §2 LAUNCH_HEIGHT, set 2026-12-17
 
 PARAMS = {
     #            epoch  per_block  max_per_block  start_target            max_target      reward (base units)  halving
-    "mainnet": dict(epoch=240, per_block=1, max_per_block=20, start_target=d.DIFF1_TARGET // 100_000, max_target=d.DIFF1_TARGET, reward=1_000 * 10**8, halving=210_000),
-    "regtest": dict(epoch=20, per_block=1, max_per_block=20, start_target=1 << 236, max_target=(1 << 252) - 1, reward=1_000 * 10**8, halving=50),
+    "mainnet": dict(epoch=240, per_block=1, max_per_block=20, start_target=d.DIFF1_TARGET // 100_000, max_target=d.DIFF1_TARGET, reward=1_000 * 10**8, halving=210_000, anchor_window=1440),
+    "regtest": dict(epoch=20, per_block=1, max_per_block=20, start_target=1 << 236, max_target=(1 << 252) - 1, reward=1_000 * 10**8, halving=50, anchor_window=30),
 }
-ANCHOR_WINDOW, TIME_WINDOW = 6, 7200
+TIME_WINDOW = 7200
 
 
 def rounded(t: int) -> int:
@@ -131,8 +131,15 @@ class Indexer:
         return (h - self.launch) // self.p["epoch"]
 
     def target_for_anchor(self, h: int) -> int | None:
+        """The target of the epoch block `h` is in: what a header anchored at `h` carries in its bits."""
         e = self.epoch_of(h)
         return self.targets[e] if 0 <= e < len(self.targets) else None
+
+    def claim_target(self, anchor: int, height: int) -> int | None:
+        """What a claim's work must meet: the harder (lower) of its anchor's target and the target of the
+        epoch it is claimed in (SPEC §5), so mining on an old anchor of an easier epoch gains nothing."""
+        a, c = self.target_for_anchor(anchor), self.target_for_anchor(height)
+        return None if a is None or c is None else min(a, c)
 
     def reward(self, n: int) -> int:
         return self.p["reward"] >> (n // self.p["halving"]) if n // self.p["halving"] < 64 else 0
@@ -152,7 +159,7 @@ class Indexer:
         pay = payout_of(outputs[c["out"]])
         if pay is None:
             return "payout output is not P2PKH or P2SH"
-        if not (self.launch <= c["anchor"] < height and height - c["anchor"] <= ANCHOR_WINDOW):
+        if not (self.launch <= c["anchor"] < height and height - c["anchor"] <= self.p["anchor_window"]):
             return "anchor outside the window"
         if not d.version_ok(c["version"]):
             return "version"
@@ -162,7 +169,7 @@ class Indexer:
         target = self.target_for_anchor(c["anchor"])
         root = d.sha256d(d.preimage(self.net, pay[0], pay[1], c["en1"], c["en2"]))
         hdr = d.header(c["version"], bytes.fromhex(anchor_hash)[::-1], root, c["time"], d.target_to_bits(target), c["nonce"])
-        if d.work_hash(hdr) > target:
+        if d.work_hash(hdr) > self.claim_target(c["anchor"], height):
             return "work above target"
         c["work_hash"] = d.sha256d(hdr)[::-1].hex()
         if c["work_hash"] in self.seen:

@@ -66,9 +66,10 @@ def block_at(h):
     b = rpc("getblock", rpc("getblockhash", h))
     return b["hash"], b["time"]
 
-def solve(anchor_h, script, target, *, net=NET, t_offset=0, version=d.VERSION_BASE, reject_below=None, max_tries=60_000_000):
-    """A solution for `script`'s address on anchor `anchor_h` at or below `target` (and, with reject_below,
-    above that harder target). Returns the CLAIM fields except `out`."""
+def solve(anchor_h, script, target, *, net=NET, t_offset=0, version=d.VERSION_BASE, reject_below=None, need=None, max_tries=60_000_000):
+    """A solution for `script`'s address on anchor `anchor_h` whose header carries `target` and whose work
+    is at or below `need` (default: `target`) and, with reject_below, above that harder target.
+    Returns the CLAIM fields except `out`."""
     pay = ref.payout_of(script)
     ahash, atime = block_at(anchor_h)
     en1, en2 = os.urandom(4), os.urandom(4)
@@ -78,7 +79,7 @@ def solve(anchor_h, script, target, *, net=NET, t_offset=0, version=d.VERSION_BA
     head = struct.pack("<I", version) + bytes.fromhex(ahash)[::-1] + root + struct.pack("<II", t, bits)
     for nonce in range(random.randrange(1 << 31), (1 << 32)):
         h = int.from_bytes(hashlib.sha256(hashlib.sha256(head + struct.pack("<I", nonce)).digest()).digest(), "little")
-        if h <= target and (reject_below is None or h > reject_below):
+        if h <= (target if need is None else need) and (reject_below is None or h > reject_below):
             return dict(version=version, anchor=anchor_h, time=t, en1=en1, en2=en2, nonce=nonce)
         max_tries -= 1
         if not max_tries:
@@ -100,11 +101,11 @@ P2SH = rpc("addmultisigaddress", 1, [pub]); SP = script_of(P2SH)
 assert ref.payout_of(SA)[0] == d.SCRIPT_P2PKH and ref.payout_of(SP)[0] == d.SCRIPT_P2SH
 
 # funding coins (made before the launch, so they carry no WORK)
-fund_txid = rpc("sendmany", "", {rpc("getnewaddress"): 5 for _ in range(90)})
+fund_txid = rpc("sendmany", "", {rpc("getnewaddress"): 5 for _ in range(110)})
 mine(1)
 fund_tx = rpc("getrawtransaction", fund_txid, 1)
 funding = [(fund_txid, o["n"]) for o in fund_tx["vout"] if abs(o["value"] - 5) < 1e-9]
-assert len(funding) == 90
+assert len(funding) == 110
 def coin():
     return funding.pop()
 
@@ -224,14 +225,6 @@ expect[t] = ("claim + edict + pointer: reward on out 1, 50 → out 2, rest → o
              lambda e: e and e["claim"]["valid"] and e["out"] == {"1": R, "2": 50 * W, "3": R - 50 * W})
 mine(1)
 
-# ---------- stale anchor: a real solution on LAUNCH+1, claimed 7 blocks later ----------
-s_stale = solve(LAUNCH + 1, SA, T0)
-mine(5)          # tip LAUNCH+7; the claim lands in LAUNCH+8, 7 blocks after its anchor
-t = claim_tx("stale anchor", s_stale); expect[t] = ("anchor 7 blocks old", ev_claim(False, "anchor outside the window"))
-s_ok6 = solve(LAUNCH + 2, SA, T0)
-t = claim_tx("anchor 6 old", s_ok6); expect[t] = ("anchor exactly 6 blocks old", ev_claim(True))
-mine(1)
-
 # ---------- the per-block cap: 21 claims in one block, then the voided one again ----------
 cap_anchor = rpc("getblockcount")
 print("mining 21 solutions for the per-block cap…", flush=True)
@@ -255,7 +248,7 @@ if void_cap:
 
 # ---------- epoch boundary ----------
 # epoch 0 is blocks LAUNCH .. LAUNCH+EPOCH-1. Run up to its last block, then claim with an anchor in
-# epoch 0 inside epoch 1: the anchor's epoch sets the target.
+# epoch 0 inside epoch 1. The claim target is the harder of the anchor's epoch and the claim's epoch.
 tip = rpc("getblockcount")
 last0 = LAUNCH + P["epoch"] - 1
 if tip < last0:
@@ -265,14 +258,38 @@ ix_probe = ref.Indexer(NET, LAUNCH, ref.anchor_lookup_from(rpc)); ref.sync(ix_pr
 T1 = ix_probe.targets[1]
 print(f"epoch targets: {T0:#x} -> {T1:#x}")
 s_old_epoch = solve(last0, SA, T0, reject_below=T1)   # meets epoch 0's target but not epoch 1's
+s_old_strong = solve(last0, SA, T0, need=T1)          # epoch-0 header, work that also meets epoch 1's
 mine(1)                                               # first block of epoch 1
-t = claim_tx("anchor in the old epoch", s_old_epoch)
-expect[t] = ("anchor in epoch 0 claimed in epoch 1 uses epoch 0's target", ev_claim(True))
+t = claim_tx("anchor in the old epoch, weak", s_old_epoch)
+expect[t] = ("epoch-0 anchor claimed in harder epoch 1 with only epoch-0 strength work", ev_claim(False, "work above target"))
+t = claim_tx("anchor in the old epoch, strong", s_old_strong)
+expect[t] = ("epoch-0 anchor claimed in harder epoch 1 with work meeting epoch 1", ev_claim(True))
 mine(1)
 s_new = solve(last0 + 1, SA, T1)
 t = claim_tx("anchor in the new epoch", s_new); expect[t] = ("anchor in epoch 1 meets epoch 1's target", ev_claim(True))
 weak = solve(last0 + 1, SA, T0, reject_below=T1)
 t = claim_tx("weak for the new epoch", weak); expect[t] = ("epoch-0 strength work on an epoch-1 anchor", ev_claim(False, "work above target"))
+mine(1)
+
+# ---------- the claim window (regtest: ANCHOR_WINDOW blocks) ----------
+# Epoch 1 had only a few claims, so epoch 2 is easier. Anchors in epoch 1, claimed in epoch 2:
+W_ = P["anchor_window"]
+e1 = LAUNCH + P["epoch"]                        # first block of epoch 1
+claim_h = e1 + W_ + 1                           # where the window claims land
+tip = rpc("getblockcount")
+mine(claim_h - 1 - tip)
+ix_w = ref.Indexer(NET, LAUNCH, ref.anchor_lookup_from(rpc)); ref.sync(ix_w, rpc)
+T_claim = ix_w.target_for_anchor(claim_h)
+T_e1 = ix_w.target_for_anchor(e1)
+print(f"window: claims land in {claim_h}; targets epoch 1 {T_e1:#x}, claim epoch {T_claim:#x}")
+check(T_claim > T_e1, "the claim epoch is easier than epoch 1 (few claims)")
+s_stale = solve(e1, SA, T_e1)                   # claim_h - e1 = W+1 blocks old
+t = claim_tx("stale anchor", s_stale); expect[t] = (f"anchor {W_ + 1} blocks old", ev_claim(False, "anchor outside the window"))
+s_edge = solve(e1 + 1, SA, T_e1)                # exactly W blocks old
+t = claim_tx("anchor at the window edge", s_edge); expect[t] = (f"anchor exactly {W_} blocks old", ev_claim(True))
+s_soft = solve(e1 + 2, SA, T_e1, need=T_claim, reject_below=T_e1)   # meets the easier claim epoch only
+t = claim_tx("easier later epoch", s_soft)
+expect[t] = ("an easier claim epoch does not lower an old anchor's target", ev_claim(False, "work above target"))
 mine(1)
 
 # ---------- index and check ----------

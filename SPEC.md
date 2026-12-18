@@ -18,7 +18,7 @@ Design goals:
   (Bitaxe): it accepts arbitrary coinbase bytes and an arbitrary prevhash, and rolls the BIP320 version bits.
 - **Solutions can't be stolen.** The payout script is hashed into the work. Copying a claim from the
   mempool only pays the original miner.
-- **No precomputation.** Every solution names a recent Dogecoin block (the anchor) and expires after a few blocks.
+- **No precomputation.** Every solution names a recent Dogecoin block (the anchor) and expires about a day later.
 - **Mistakes don't burn tokens.** A malformed message is ignored, and its tokens go to the default output (§6).
 - **Everything is deterministic.** Difficulty, rewards and balances follow from the chain alone.
 
@@ -27,7 +27,7 @@ Design goals:
 | Name | Value | Meaning |
 |---|---|---|
 | `LAUNCH_HEIGHT` | 6,504,856 (mainnet, set 2026-12-17) | First block that may be an anchor |
-| `ANCHOR_WINDOW` | 6 | A claim must confirm within 6 blocks of its anchor |
+| `ANCHOR_WINDOW` | 1,440 blocks | A claim must confirm within 1,440 blocks (about a day) of its anchor, so miners can claim from their own wallets when they like (regtest: 30) |
 | `TIME_WINDOW` | 7200 s | Header time must be in `[anchor_time, anchor_time + 7200]` |
 | `EPOCH` | 240 blocks | Difficulty period (~4 hours) |
 | `TARGET_PER_BLOCK` | 1 | Claims per block the difficulty aims for |
@@ -96,7 +96,8 @@ The claim is **valid** when all of these hold:
 1. The message is well-formed (§6), and output `out` exists and is P2PKH or P2SH.
 2. `LAUNCH_HEIGHT ≤ anchor_height < claim_height` and `claim_height − anchor_height ≤ ANCHOR_WINDOW`.
 3. The version and time rules in §3.2 hold.
-4. The work hash is at or below the target.
+4. The work hash is at or below the claim target (§5): the harder of the anchor's target and the
+   target in force at `claim_height`.
 5. The same work hash has never had a valid claim before. Claims are taken in chain order, block by
    block and transaction by transaction.
 6. Fewer than `MAX_PER_BLOCK` valid claims come earlier in the same block.
@@ -107,7 +108,8 @@ A valid claim adds `reward(n)` WORK to output `out`, where `n` counts the valid 
 An invalid claim mints nothing, and the rest of its message still applies.
 
 Anyone may broadcast a claim, because only output `out` can receive the reward. A miner, a bridge or a
-wallet can therefore pay the fee.
+wallet can therefore pay the fee. Normally the miner's own wallet claims: output `out` pays the miner's
+own address, so the claim costs the miner only the network fee.
 
 ## 5. Difficulty
 
@@ -121,7 +123,12 @@ The targets are 256-bit integers. `DIFF1 = 0xFFFF × 2²⁰⁸`, Bitcoin's diffi
 - **Clamps:** the new target is clamped to `[T_e / 4, T_e × 4]` and to at most `DIFF1`.
 - **Rounding:** each epoch's target is rounded down through compact `bits`, so the target in force is
   `bits_to_target(target_to_bits(T))`.
-- **Which target applies:** a claim is checked against the target of the epoch containing its anchor.
+- **Which target applies:** the header's `bits` are always the target of the epoch containing the
+  anchor (that is what the miner hashed). The work hash must be at or below the **claim target**:
+  `min(T_anchor_epoch, T_claim_epoch)`, where the claim epoch is the one containing `claim_height`.
+  Mining on an old anchor from an easier epoch therefore gains nothing. If the difficulty rises before a
+  solution is claimed, only solutions that also meet the new target still count (if it doubles, about
+  half); if it falls, nothing changes.
 
 Every anchor is at or after the end of the epoch whose count sets its target, so the target is always
 known before anyone mines on that anchor.
@@ -193,14 +200,15 @@ the username.
   - `ntime`: the anchor's time.
 - **`mining.set_difficulty`:** a low share difficulty, so the miner's hashrate shows. Shares that also meet
   the real target are solutions.
-- **On a solution:** the bridge broadcasts the claim straight away. It has 6 blocks before the solution expires.
-  - Outputs: `[0]` the OP_RETURN with `out = 1`; `[1]` 0.01 DOGE to the miner's script (Dogecoin Core wallets refuse smaller outputs); `[2]` change.
-  - The bridge pays the network fee from its own coins, so a miner needs nothing but an address.
-  - The bridge can't take the reward: output 1 is fixed by the work.
-- **Without a bridge:** a miner can get the solution from the bridge, or run its own, and have its own
-  wallet broadcast the claim.
+- **On a solution:** a share that meets the claim target the next block will use is a solution. The
+  bridge records it (the claim message and outputs) for the miner's wallet to claim within
+  `ANCHOR_WINDOW` blocks.
+  - Claim outputs: `[0]` the OP_RETURN with `out = 1`; `[1]` 0.01 DOGE to the miner's script (Dogecoin Core wallets refuse smaller outputs); `[2]…` change.
+  - With `--broadcast` a bridge can instead claim straight away and pay from its own coins.
+  - Nobody but the miner can take the reward: output 1 is fixed by the work.
 - **The public pool:** `stratum+tcp://pool.doginals.store:3334` (also `pool.thedoginalsexplorer.com:3334`)
-  runs this bridge. It pays every claim's 0.01 DOGE output and network fee and takes no pool fee. See
+  runs this bridge without `--broadcast` and takes no fee. Its solutions are claimed from each miner's own
+  wallet on DPAYMARKET (`doginals.store/dogepow`), which pays the network fee from that wallet. See
   `pool/` for how it is hosted.
 
 Some scale numbers at the starting difficulty:
@@ -225,7 +233,8 @@ These sections are reserved as `0x04` and up.
 - WORK sits on ordinary coins. A wallet that does not know WORK may spend such a coin as plain DOGE and
   move the WORK by accident. Markets should guard these coins the way DPAYMARKET guards Bones and Dunes.
 - Indexers must reach exactly the same answers. Releases should ship test vectors (§7) and replay checks.
-- Reorgs: an indexer re-evaluates claims whenever the anchor or the claim block changes.
+- Reorgs: an indexer re-evaluates claims whenever the anchor or the claim block changes. It must keep
+  the hash and time of the last `ANCHOR_WINDOW` blocks to check anchors.
 
 ## 11. Open questions
 
@@ -234,5 +243,5 @@ These sections are reserved as `0x04` and up.
 3. ~~`LAUNCH_HEIGHT`~~: decided, mainnet block 6,504,856; tested on regtest instead of testnet.
 4. `MAX_PER_BLOCK` and `TARGET_PER_BLOCK`: fewer claims per block means less chain load but a bigger
    advantage for large miners.
-5. Whether the first bridge pays claim fees for everyone or takes a small DOGE fee per claim. For launch
-   the public pool pays them and takes no fee; this can change without changing the protocol.
+5. ~~Who pays claim fees~~: decided, each miner claims from their own wallet and pays the network fee;
+   the public pool takes no fee.

@@ -6,8 +6,9 @@ whatever it finds can only pay that address. Shares are checked here; a share th
 protocol target is a solution, written with its ready-made claim output to solutions.jsonl.
 
 On mainnet the bridge follows the launch (block 6,504,856) and hands out no work before it: nothing
-found earlier can be claimed. It records every solution; with --broadcast it also sends each claim
-from the node's own wallet (createrawtransaction / fundrawtransaction / signrawtransaction), checking
+found earlier can be claimed. It records every solution, and the miner claims it from their own
+wallet within ANCHOR_WINDOW blocks (about a day; DPAYMARKET reads the file and builds the claim).
+With --broadcast it instead sends each claim from the node's own wallet (createrawtransaction / fundrawtransaction / signrawtransaction), checking
 the funded transaction still has the claim at output 0 and the payout at output 1. On mainnet that
 spends real DOGE (0.01 to the payout plus the network fee), so it also needs --spend-real-doge, and a
 claim whose fee is above --max-fee is not sent.
@@ -23,7 +24,7 @@ import indexer as ref  # noqa: E402
 B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 # Address version bytes: (P2PKH, P2SH) per network.
 VERSIONS = {"mainnet": (0x1E, 0x16), "testnet": (0x71, 0xC4), "regtest": (0x6F, 0xC4)}
-KEEP_JOBS = 6  # SPEC ANCHOR_WINDOW: older anchors can no longer be claimed
+KEEP_JOBS = 6  # stratum jobs a miner may still submit to (a stale job's work is still claimable later)
 ERR_JOB, ERR_DUP, ERR_LOW, ERR_AUTH = 21, 22, 23, 24
 
 
@@ -106,7 +107,7 @@ class Job:
 
 CHECKPOINT_DEPTH = 12   # blocks behind the tip: deeper reorgs read again from the launch block
 CHECKPOINT_EVERY = 20
-MAX_QUEUE = 500          # solutions waiting to be claimed (20 per block x 6 blocks is all that can ever count)
+MAX_QUEUE = 500          # --broadcast: solutions waiting to be claimed
 
 
 class Bridge:
@@ -228,7 +229,7 @@ class Bridge:
             self.queue.sort(key=lambda e: e["anchor_height"])       # the oldest expire first
             while self.queue:
                 e = self.queue[0]
-                if tip + 1 - e["anchor_height"] > ref.ANCHOR_WINDOW:
+                if tip + 1 - e["anchor_height"] > ref.PARAMS[self.args.network]["anchor_window"]:
                     self.queue.pop(0)
                     e["claim_error"] = f"expired: no free claim slot before block {e['claim_by_height']}"
                     self.record(e); log(f"solution {e['work_hash'][:16]}... from {e['address']} {e['claim_error']}")
@@ -451,7 +452,7 @@ class Client:
                 "work_hash": key[::-1].hex(), "header": hdr.hex(),
                 "claim_outputs": [{"script": claim.hex(), "value": 0},
                                   {"script": payout_script(st, h160).hex(), "value": 1000000}],
-                "claim_by_height": job.height + 6,
+                "claim_by_height": job.height + ref.PARAMS[b.args.network]["anchor_window"],
             }
             if b.args.broadcast:
                 b.enqueue(entry)          # sent by Bridge.claimer, off the miners' connection

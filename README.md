@@ -23,11 +23,15 @@ WORK and never spends a coin carrying it as plain DOGE.
 ## How it works, in short
 
 - **The work** is an 80-byte header shaped exactly like a Bitcoin block header. Its previous-block
-  field is a recent Dogecoin block (the *anchor*, at most 6 blocks old), and its merkle root commits
+  field is a recent Dogecoin block (the *anchor*), and its merkle root commits
   to the miner's payout address. Any SHA-256 stratum miner can work on it unchanged.
 - **A solution** is a header whose double SHA-256 is at or below the target. It is claimed with an
   OP_RETURN message (`DPW` 0x01) in a Dogecoin transaction whose payout output pays the committed
   address. A valid claim mints 1,000 WORK there; the reward halves every 210,000 claims.
+- **Claim from your own wallet, within about a day.** A claim must confirm within 1,440 blocks of its
+  anchor, and the miner's own wallet pays its network fee. On the public pool, solutions are claimed
+  on [DPAYMARKET](https://doginals.store/dogepow) from the wallet whose address mined them. A claim's
+  work must meet the harder of its anchor's difficulty and the difficulty when it is claimed.
 - **Difficulty** starts at 100,000 and retargets every 240 blocks toward one claim per block (at most
   4× per step). At most 20 claims count per block.
 - **WORK lives on outputs.** A transfer message moves amounts between outputs; a spend without one
@@ -46,9 +50,10 @@ Pools can run DogePoW alongside what they already do; the code here is MIT-licen
   WORK to its miners with transfer messages (one transaction can pay many outputs). A pool that
   works like this bridge puts each miner's address in their own jobs, so every solution pays the
   miner directly.
-- **Claims are time-limited.** A claim must be mined within 6 blocks of its anchor, so pools should
-  send claims as soon as solutions are found. Each claim is a normal Dogecoin transaction
-  (the OP_RETURN, the payout output, e.g. 0.01 DOGE, which Dogecoin Core relays, and the fee).
+- **Claims are time-limited.** A claim must be mined within 1,440 blocks (about a day) of its anchor,
+  and only 20 claims count per block, so spread claims over blocks. Each claim is a normal Dogecoin
+  transaction (the OP_RETURN, the payout output, e.g. 0.01 DOGE, which Dogecoin Core relays, and the
+  fee); anyone can pay for it, since only the committed address can receive the reward.
 - **Targets** come from the index: `GET https://thedoginalsexplorer.com/v1/dogepow/target/<anchor height>`
   returns the compact bits for an anchor, or run `reference/indexer.py` against your own node.
 - **Not merged mining.** A DogePoW header is not a Bitcoin block header, so hashes spent on DogePoW
@@ -87,7 +92,9 @@ The bridge turns the Dogecoin chain into stratum jobs. It needs a Dogecoin node 
    user = **your Dogecoin address** (`D…` or `A…`, optionally `.workername`), password `x`.
 
 4. **Solutions** are written to `bridge\solutions.jsonl` with the exact claim outputs, and
-   `bridge\verify_claims.py` checks them independently. With `--broadcast` the bridge also sends each
+   `bridge\verify_claims.py` checks them independently. The public pool stops there: each miner claims
+   their solutions from their own wallet on DPAYMARKET, which reads this file (`DOGEPOW_SOLUTIONS` in
+   its `.env`) and checks every solution again. With `--broadcast` the bridge instead sends each
    claim from the node's wallet. On mainnet that spends real DOGE (0.01 DOGE to the payout plus the
    network fee), so it also needs `--spend-real-doge`; `--max-fee` (default 1 DOGE) caps the fee of
    any one claim.

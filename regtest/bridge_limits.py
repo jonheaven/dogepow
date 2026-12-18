@@ -113,10 +113,13 @@ while m.poll() is None:
     time.sleep(2)
     seen_max = max(seen_max, len(ours_in_mempool(SOL)))
 check(seen_max == 1, f"while mining on one anchor, at most 1 of its claims in the mempool (saw {seen_max})")
-for _ in range(8):            # blocks L+1 .. L+8: one claim each until the anchor is stale (claimable up to block L+6)
+WIN = ref.PARAMS["regtest"]["anchor_window"]
+for _ in range(WIN + 2):      # blocks L+1 .. L+WIN+2: one claim each until the anchor is stale (claimable up to block L+WIN)
     rpc("generate", 1)
-    time.sleep(4)
+    time.sleep(3)
     seen_max = max(seen_max, len(ours_in_mempool(SOL)))
+    if all(r.get("claim_txid") or r.get("claim_error") for r in records(SOL)) and not ours_in_mempool(SOL):
+        break
 rpc("generate", 1)
 time.sleep(2)
 p.terminate(); p.wait()
@@ -125,7 +128,7 @@ sent = [r for r in recs if r.get("claim_txid")]
 expired = [r for r in recs if "expired" in r.get("claim_error", "")]
 print(f"   {len(recs)} solutions: {len(sent)} sent, {len(expired)} dropped as stale")
 check(len(recs) >= 3, "the miner found several solutions")
-check(len(sent) == min(len(recs), 6), "one claim per block for the 6 blocks the anchor is claimable")
+check(len(sent) == min(len(recs), WIN), f"one claim per block for the {WIN} blocks the anchor is claimable")
 check(len(expired) == len(recs) - len(sent), "the rest were dropped (not sent) once the anchor was stale")
 ix = fresh(L, rpc("getblockcount"))
 valid = {e["txid"] for e in ix.events if e.get("claim", {}).get("valid")}

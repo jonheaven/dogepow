@@ -11,12 +11,12 @@
 # 1. DogePowTunnel: ssh.exe keeping the tunnel to the relay open (key copied to
 #    C:\ProgramData\dogepow-tunnel, readable by SYSTEM and Administrators only).
 # 2. DogePowPool: the stratum bridge on 127.0.0.1:3334, started after the node's service.
-#    THE POOL SPENDS REAL DOGE: every solution a miner finds is claimed from the node's wallet,
-#    0.01 DOGE to the miner's payout output plus the network fee (capped at 1 DOGE per claim).
-#    Before the launch block it hands out no work and spends nothing.
+#    It spends nothing: each solution is recorded (pool-logs\solutions.jsonl) and the miner claims it
+#    from their own wallet on DPAYMARKET (doginals.store/dogepow) within about a day.
+#    Before the launch block it hands out no work.
 # 3. Lets the account that ran it start/stop/restart both without an admin prompt.
 #
-# Stop the pool (and its spending) any time:  Stop-Service DogePowPool
+# Stop the pool any time:  Stop-Service DogePowPool
 # Needs: nssm.exe (nssm.cc) on PATH or -Nssm, Python 3 on PATH or -Python, Windows OpenSSH client.
 
 param(
@@ -30,8 +30,7 @@ param(
   [string]$TunnelKey   = "$HOME\.ssh\dogepow_tunnel",
   [string]$KnownHosts  = (Join-Path $PSScriptRoot 'known_hosts'),  # the relay's host key line(s)
   [string]$NodeService = 'DogecoinCore',
-  [int]$Port           = 3334,
-  [double]$MaxDogePerDay = 100     # the pool stops sending claims once the last 24 h cost this much DOGE (0 = no limit)
+  [int]$Port           = 3334
 )
 
 $ErrorActionPreference = 'Continue'
@@ -96,8 +95,8 @@ $tunnel = "-N -i `"$secret\key`" -o UserKnownHostsFile=`"$secret\known_hosts`" -
 Install-Svc 'DogePowTunnel' $ssh $tunnel 'DogePoW pool tunnel (relay)' 'Keeps the SSH tunnel to the relay open so miners reach the pool.' $null
 
 # ---- 2. the pool -------------------------------------------------------------------------------
-$pool = "-u `"$dir\bridge.py`" --conf `"$conf`" --bind 127.0.0.1 --port $port --broadcast --spend-real-doge --max-fee 1 --max-doge-per-day $MaxDogePerDay --solutions `"$logs\solutions.jsonl`""
-Install-Svc 'DogePowPool' $py $pool 'DogePoW pool (stratum bridge)' 'Public WORK mining pool. Claims solutions with real DOGE from the node wallet. projects\dogepow\bridge\bridge.py' $NodeService
+$pool = "-u `"$dir\bridge.py`" --conf `"$conf`" --bind 127.0.0.1 --port $port --solutions `"$logs\solutions.jsonl`""
+Install-Svc 'DogePowPool' $py $pool 'DogePoW pool (stratum bridge)' 'Public WORK mining pool. Records solutions for miners to claim from their own wallets. projects\dogepow\bridge\bridge.py' $NodeService
 
 Start-Service DogePowTunnel
 Start-Service DogePowPool

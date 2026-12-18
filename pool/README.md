@@ -14,11 +14,10 @@ miner ──► pool.doginals.store:3334 ──► relay VPS ══ SSH reverse 
 - Cloudflare's proxy can't sit in front: it carries web traffic only, and stratum is plain TCP
   (Cloudflare Spectrum's arbitrary-TCP mode is an Enterprise feature). The DNS records are therefore
   **DNS only** (grey cloud) and point at the relay, not at the node.
-- **The pool spends real DOGE.** Every solution is claimed from the node's wallet: 0.01 DOGE to the
-  miner's payout output plus the network fee (`--max-fee` caps one claim's fee, 1 DOGE here), and at
-  most `--max-doge-per-day` in any 24 hours (`-MaxDogePerDay`, 100 DOGE unless you pass another
-  value; solutions past it are dropped unsent and logged). Before the launch block it hands out no
-  work and spends nothing.
+- **The pool spends nothing.** It records every solution in `solutions.jsonl`, and each miner claims
+  their own from their wallet on DPAYMARKET (`doginals.store/dogepow`) within about a day (1,440
+  blocks), paying the network fee themselves. The node's wallet is not used. Before the launch block
+  it hands out no work.
 
 ## 1. The relay (Ubuntu VPS)
 
@@ -97,32 +96,27 @@ An `A` record for each pool name, pointing at the relay, **DNS only**:
    start with Windows and restart if they stop:
    - **DogePowTunnel:** `ssh -N -R 0.0.0.0:3334:127.0.0.1:3334 pooltunnel@relay`, with the key copied to
      `C:\ProgramData\dogepow-tunnel` (SYSTEM and Administrators only).
-   - **DogePowPool:** `bridge.py --bind 127.0.0.1 --port 3334 --broadcast --spend-real-doge --max-fee 1 --max-doge-per-day 100`,
+   - **DogePowPool:** `bridge.py --bind 127.0.0.1 --port 3334 --solutions pool\logs\solutions.jsonl`,
      started after the Dogecoin node's service.
 
-   Your normal account can then `Stop-Service DogePowPool` (which stops the spending) or restart either
+   Your normal account can then `Stop-Service DogePowPool` or restart either
    service without an admin prompt. Logs go to `pool\logs` (`DogePowPool.log`, `DogePowTunnel.log`,
    `solutions.jsonl`).
 
-3. **Fund the node wallet.** Claims are paid from the Dogecoin node's own wallet, so send it plain
-   DOGE (from an exchange or a wallet with no inscriptions on those coins) to an address of its own,
-   e.g. `dogecoin-cli getnewaddress dogepow-pool`. Keep only a few days of budget there: the service
-   needs the wallet unlocked. Back it up (`dogecoin-cli backupwallet <file>`) after creating the
-   address. The bridge pays only from coins of `--min-funding-coin` (5 DOGE) or more and locks smaller
-   ones, since a small coin may carry an inscription or tokens that a fee would lose, and its
-   payout outputs are locked too. At 0.01 DOGE plus about 0.003 DOGE fee per claim, 100 DOGE pays for
-   roughly 8,000 claims.
-
-4. The market shows the pool on `/dogepow` from `DOGEPOW_POOL_URL=stratum+tcp://pool.doginals.store:3334`
-   in its `.env`.
+3. **Let the market read the solutions.** In the market's `.env`:
+   `DOGEPOW_POOL_URL=stratum+tcp://pool.doginals.store:3334` (shown on `/dogepow`) and
+   `DOGEPOW_SOLUTIONS=<path to solutions.jsonl>`. The market offers each miner the solutions found for
+   their wallet's address, checks each one again against the chain and the index, and builds the claim
+   for their wallet to sign and pay (about 0.003 DOGE fee, plus 0.01 DOGE that stays theirs on the
+   coin that receives the WORK).
 
 ## Testing without spending
 
-Run the bridge without `--broadcast --spend-real-doge`, open the same tunnel by hand, and connect as a
+Run the bridge with `--no-launch` (mainnet test mode: nothing it finds can be claimed), open the same tunnel by hand, and connect as a
 miner from anywhere:
 
 ```powershell
-python ..\bridge\bridge.py --conf <dogecoin.conf> --bind 127.0.0.1 --port 3334
+python ..\bridge\bridge.py --conf <dogecoin.conf> --bind 127.0.0.1 --port 3334 --no-launch
 ssh -i $HOME\.ssh\dogepow_tunnel -N -o ExitOnForwardFailure=yes -R 0.0.0.0:3334:127.0.0.1:3334 pooltunnel@<relay ip>
 ```
 
