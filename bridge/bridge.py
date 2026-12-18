@@ -307,7 +307,8 @@ class Bridge:
                 pass
             self.pps_wake.clear()
             try:
-                n = await asyncio.to_thread(self.pps.auto_claim_queued_solutions)
+                async with self.pps._payout_lock:
+                    n = await asyncio.to_thread(self.pps.auto_claim_queued_solutions)
                 if n:
                     log(f"PPS auto-claimer broadcast {n} pool claim(s)")
             except Exception as e:
@@ -802,6 +803,9 @@ class Client:
                 if cand and cand != "WORK":
                     meta = self.b.get_token_info(cand)
                     if meta and meta.get("token_id", 0) > 0:
+                        if self.pps_mode and int(meta.get("claim_work", 0) or 0) > 0:
+                            self.reply(mid, False, [ERR_AUTH, f"PPS is not available for {meta['ticker']} (requires claim_work); use password 'x' for Solo mode", None])
+                            return
                         self.token_id = int(meta["token_id"])
                         self.ticker = str(meta["ticker"])
                         w_name = worker_name(".".join([user] + parts[2:])) if len(parts) >= 3 else cand
@@ -846,7 +850,7 @@ class Client:
         need = min(self.diff, self.job_diff.get(jid, self.diff))
         bits = self.job_bits.get(jid, job.bits)
         if self.pps_mode:
-            share_target = max(1, int(d.DIFF1_TARGET / need))
+            share_target = min((1 << 256) - 1, max(1, int(d.DIFF1_TARGET / max(need, 1e-12))))
             try:
                 res = b.pps.verify_and_record_share(
                     address=self.payout[0],
@@ -1004,7 +1008,7 @@ async def main():
         tasks.append(pps_stratum.serve_forever())
         log(f"DogePoW PPS Stratum listener on {args.bind}:{args.pps_port}")
     if args.pps_http_port > 0:
-        pps_http = await pps_mod.start_pps_http_server(bridge.pps, args.pps_http_bind, args.pps_http_port, get_block_info=bridge.get_block_info)
+        pps_http = await pps_mod.start_pps_http_server(bridge.pps, args.pps_http_bind, args.pps_http_port, get_block_info=bridge.get_block_info, on_solution_found=bridge.pps_wake.set)
         extra_servers.append(pps_http)
         tasks.append(pps_http.serve_forever())
         log(f"DogePoW PPS HTTP API on http://{args.pps_http_bind}:{args.pps_http_port}")

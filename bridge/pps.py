@@ -365,11 +365,11 @@ def compute_pps_credit(current_reward: int, full_target: int, share_target: int,
 def min_payout_for_token(token_id: int, divisibility: int = 8, per_claim: int = 0) -> int:
     """Minimum pending balance (base units) before a miner can withdraw on-chain."""
     if token_id == 0:
-        return 10 * (10 ** 8)  # 10 WORK
+        return 1 * (10 ** 8)  # 1 WORK (1% of a 100 WORK claim)
     unit = 10 ** min(max(divisibility, 0), 8)
     if per_claim > 0:
-        return max(1, min(per_claim // 10, 10 * unit))
-    return max(1, 10 * unit)
+        return max(1, min(max(1, per_claim // 100), 1 * unit))
+    return max(1, 1 * unit)
 
 
 def browser_share_target(full_target: int, reward: int, device: str = "cpu", max_target: int = d.DIFF1_TARGET) -> int:
@@ -804,6 +804,7 @@ class PpsEngine:
         self.launch_height = launch_height if launch_height is not None else (ref.MAINNET_LAUNCH if network == "mainnet" else 0)
         self.fee_bps = fee_bps
         self._payout_lock = asyncio.Lock()
+        self._spent_outpoints: dict[str, float] = {}  # outpoint -> monotonic spend time (prevents mempool double-spend)
 
     def _anchor_window(self) -> int:
         return ref.PARAMS.get(self.network, ref.PARAMS["mainnet"])["anchor_window"]
@@ -840,12 +841,15 @@ class PpsEngine:
         share_target = browser_share_target(full_target, reward, device=device, max_target=max_target)
         expected_credit = compute_pps_credit(reward, full_target, share_target, self.fee_bps)
         share_diff = float(d.DIFF1_TARGET) / float(max(share_target, 1))
-        live = launched and not meta.get("minted_out", False)
+        claim_work = int(meta.get("claim_work", 0) or 0)
+        live = launched and not meta.get("minted_out", False) and claim_work == 0
         reason = None
         if not launched:
             reason = f"DogePoW launches at block {self.launch_height:,}"
         elif meta.get("minted_out"):
             reason = f"{meta['ticker']} is minted out"
+        elif claim_work > 0:
+            reason = f"PPS is only available for pure PoW tokens (claim_work = 0); use Solo mode for {meta['ticker']}"
         return {
             "tokenId": int(meta["token_id"]),
             "ticker": str(meta["ticker"]),
@@ -897,6 +901,10 @@ class PpsEngine:
             raise ValueError(f"Unknown token_id {token_id}")
         if meta.get("minted_out"):
             raise ValueError(f"{meta['ticker']} is minted out")
+        if int(meta.get("claim_work", 0) or 0) > 0:
+            raise ValueError(f"PPS is only available for pure PoW tokens (claim_work = 0); use Solo mode for {meta['ticker']}")
+        if share_target <= 0 or share_target > ((1 << 256) - 1):
+            raise ValueError("Invalid share target")
         tip = self.get_tip() if self.get_tip else None
         tip_height = int(tip["height"]) if tip else anchor_height
         if not allow_prelaunch and anchor_height < self.launch_height:
@@ -988,20 +996,39 @@ class PpsEngine:
 
     # ---------- Pool UTXO lookup, auto-claim, and on-chain EDICT payouts ----------
 
+    def _prune_spent(self) -> None:
+        cutoff = time.monotonic() - 1800.0
+        stale = [k for k, ts in self._spent_outpoints.items() if ts < cutoff]
+        for k in stale:
+            self._spent_outpoints.pop(k, None)
+
+    def _mark_spent(self, utxos: list[dict]) -> None:
+        now_m = time.monotonic()
+        for u in utxos:
+            self._spent_outpoints[f"{u['txid']}:{u['vout']}"] = now_m
+
+    @staticmethod
+    def _estimate_fee(num_inputs: int, num_outputs: int, op_return_len: int) -> int:
+        # Dogecoin Core default min relay fee is 0.01 DOGE / kB (1,000,000 koinu / kB).
+        est_bytes = 10 + 148 * num_inputs + 34 * num_outputs + (op_return_len + 12)
+        return max(DEFAULT_FEE_KOINU, ((est_bytes + 999) // 1000) * 1_000_000 + 200_000)
+
     def _pool_utxos(self) -> tuple[list[dict], dict[int, list[dict]]]:
-        """Return (plain_doge_utxos, token_utxos_by_id) for the pool hot wallet via TDE."""
+        """Return (plain_doge_utxos, token_utxos_by_id) for the pool hot wallet via TDE.
+
+        Fails closed if the DogePoW asset lookup fails so we NEVER accidentally spend a WORK or
+        deployed-token UTXO as a plain DOGE fee input.
+        """
+        self._prune_spent()
         plain: list[dict] = []
         by_tok: dict[int, list[dict]] = {}
-        try:
-            assets = self.tde.get(f"/address/{self.wallet.address}/utxos")
-            utxo_list = assets if isinstance(assets, list) else assets.get("utxos") or assets.get("list") or []
-        except Exception:
-            utxo_list = []
-        try:
-            dp = self.tde.get(f"/dogepow/address/{self.wallet.address}")
-        except Exception:
-            dp = {}
+        assets = self.tde.get(f"/wallet/{self.wallet.address}/spendable-utxos?limit=200")
+        utxo_list = assets if isinstance(assets, list) else assets.get("utxos") or assets.get("list") or []
+        dp = self.tde.get(f"/dogepow/address/{self.wallet.address}")
+        if not isinstance(dp, dict):
+            raise RuntimeError("Invalid DogePoW balance response from indexer")
 
+        outpoint_tokens: dict[str, set[int]] = {}
         asset_outpoints: set[str] = set()
         # WORK coins
         for c in (dp.get("coins") or []):
@@ -1012,7 +1039,9 @@ class PpsEngine:
             amt = int(c.get("amount", 0))
             if amt > 0:
                 asset_outpoints.add(op)
-                by_tok.setdefault(0, []).append({"txid": txid, "vout": int(vout_s), "amount": amt, "satoshis": int(c.get("coinValue", DUST_KOINU))})
+                outpoint_tokens.setdefault(op, set()).add(0)
+                if op not in self._spent_outpoints:
+                    by_tok.setdefault(0, []).append({"txid": txid, "vout": int(vout_s), "amount": amt, "satoshis": int(c.get("coinValue", DUST_KOINU)), "outpoint": op})
         # Deployed token coins
         for t in (dp.get("tokens") or []):
             tid = int(t.get("id", 0))
@@ -1026,7 +1055,14 @@ class PpsEngine:
                 amt = int(c.get("amount", 0))
                 if amt > 0:
                     asset_outpoints.add(op)
-                    by_tok.setdefault(tid, []).append({"txid": txid, "vout": int(vout_s), "amount": amt, "satoshis": int(c.get("coinValue", DUST_KOINU))})
+                    outpoint_tokens.setdefault(op, set()).add(tid)
+                    if op not in self._spent_outpoints:
+                        by_tok.setdefault(tid, []).append({"txid": txid, "vout": int(vout_s), "amount": amt, "satoshis": int(c.get("coinValue", DUST_KOINU)), "outpoint": op})
+        # Tag multi-asset UTXOs and sort single-asset UTXOs first
+        for tid, lst in by_tok.items():
+            for u in lst:
+                u["has_other_token"] = len(outpoint_tokens.get(u["outpoint"], set()) - {tid}) > 0
+            lst.sort(key=lambda x: (1 if x["has_other_token"] else 0, -x["amount"]))
 
         for u in utxo_list:
             txid = u.get("txid")
@@ -1036,9 +1072,9 @@ class PpsEngine:
                 continue
             op = f"{txid}:{vout}"
             has_other = any(u.get(k) for k in ("inscriptions", "dunes", "drc20", "dalkanes", "datomicals", "bones", "work"))
-            if op in asset_outpoints or has_other:
+            if op in asset_outpoints or op in self._spent_outpoints or has_other:
                 continue
-            plain.append({"txid": txid, "vout": int(vout), "satoshis": sats})
+            plain.append({"txid": txid, "vout": int(vout), "satoshis": sats, "outpoint": op})
         plain.sort(key=lambda x: x["satoshis"], reverse=True)
         return plain, by_tok
 
@@ -1051,31 +1087,35 @@ class PpsEngine:
         queued = self.store.list_queued_solutions(limit=10)
         if not queued:
             return 0
-        plain, _ = self._pool_utxos()
+        try:
+            plain, _ = self._pool_utxos()
+        except Exception:
+            return 0
         claimed = 0
         spk = self.wallet.script_pubkey()
         for sol in queued:
             if tip_height and tip_height >= sol["claim_by_height"]:
                 self.store.mark_solution(sol["id"], "expired", error="Anchor window expired before claim")
                 continue
-            need_sats = DUST_KOINU + DEFAULT_FEE_KOINU
+            op_ret = bytes.fromhex(sol["payload"]["op_return_hex"])
             selected: list[dict] = []
             total_in = 0
+            fee = DEFAULT_FEE_KOINU
             for u in plain:
                 selected.append(u)
                 total_in += u["satoshis"]
-                if total_in >= need_sats:
+                fee = self._estimate_fee(len(selected), 2, len(op_ret))
+                if total_in >= DUST_KOINU + fee:
                     break
-            if total_in < need_sats:
+            if total_in < DUST_KOINU + fee:
                 self.store.mark_solution(
                     sol["id"],
                     "queued",
                     error=f"Pool wallet {self.wallet.address} needs DOGE funding to pay claim tx fees",
                 )
                 break
-            op_ret = bytes.fromhex(sol["payload"]["op_return_hex"])
             outputs: list[tuple[int, bytes]] = [(0, op_ret), (DUST_KOINU, spk)]
-            change = total_in - DUST_KOINU - DEFAULT_FEE_KOINU
+            change = total_in - DUST_KOINU - fee
             if change >= DUST_KOINU:
                 outputs.append((change, spk))
             inputs = [(u["txid"], u["vout"], spk) for u in selected]
@@ -1083,6 +1123,7 @@ class PpsEngine:
             try:
                 txid = self.node_call("sendrawtransaction", raw_tx.hex())
                 self.store.mark_solution(sol["id"], "claimed", claim_txid=txid)
+                self._mark_spent(selected)
                 for u in selected:
                     plain.remove(u)
                 claimed += 1
@@ -1123,35 +1164,43 @@ class PpsEngine:
                         f"(available: {tok_in / (10 ** divisibility):g} {ticker})."
                     )
                 tok_change = tok_in - amount
-                need_outputs_sats = DUST_KOINU + (DUST_KOINU if tok_change > 0 else 0) + DEFAULT_FEE_KOINU
+                has_other_asset = any(u.get("has_other_token") for u in sel_tok)
+                need_pool_change_out = tok_change > 0 or has_other_asset
+                sections = [
+                    edict_section(1, amount) if token_id == 0 else d.token_edict_section(token_id, 1, amount)
+                ]
+                if need_pool_change_out:
+                    sections.append(pointer_section(2))
+                op_ret = d.op_return(*sections)
+
                 sel_doge: list[dict] = []
                 doge_in = tok_sats
+                out_cnt = 2 if need_pool_change_out else 1
+                fee = self._estimate_fee(len(sel_tok), out_cnt, len(op_ret))
+                need_outputs_sats = DUST_KOINU + (DUST_KOINU if need_pool_change_out else 0) + fee
                 for u in plain:
                     if doge_in >= need_outputs_sats:
                         break
                     sel_doge.append(u)
                     doge_in += u["satoshis"]
+                    fee = self._estimate_fee(len(sel_tok) + len(sel_doge), out_cnt + 1, len(op_ret))
+                    need_outputs_sats = DUST_KOINU + (DUST_KOINU if need_pool_change_out else 0) + fee
                 if doge_in < need_outputs_sats:
                     raise RuntimeError(
                         f"Pool wallet ({self.wallet.address}) needs a small amount of DOGE to cover network transaction fees."
                     )
 
-                sections = [
-                    edict_section(1, amount) if token_id == 0 else d.token_edict_section(token_id, 1, amount)
-                ]
-                if tok_change > 0:
-                    sections.append(pointer_section(2))
-                op_ret = d.op_return(*sections)
                 pool_spk = self.wallet.script_pubkey()
                 dest_spk = payout_script(st, h160)
                 outputs: list[tuple[int, bytes]] = [(0, op_ret), (DUST_KOINU, dest_spk)]
-                doge_change = doge_in - DUST_KOINU - DEFAULT_FEE_KOINU
-                if tok_change > 0 or doge_change >= DUST_KOINU:
+                doge_change = doge_in - DUST_KOINU - fee
+                if need_pool_change_out or doge_change >= DUST_KOINU:
                     outputs.append((max(DUST_KOINU, doge_change), pool_spk))
 
                 inputs = [(u["txid"], u["vout"], pool_spk) for u in sel_tok + sel_doge]
                 raw_tx = self.wallet.sign_tx(inputs, outputs)
                 txid = await asyncio.to_thread(self.node_call, "sendrawtransaction", raw_tx.hex())
+                self._mark_spent(sel_tok + sel_doge)
                 self.store.complete_withdrawal(payout_id, txid)
                 return {
                     "ok": True,
@@ -1236,6 +1285,7 @@ async def start_pps_http_server(
     bind: str,
     port: int,
     get_block_info: Callable[[int], dict | None] | None = None,
+    on_solution_found: Callable[[], None] | None = None,
 ) -> asyncio.AbstractServer:
     async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
         try:
@@ -1277,9 +1327,11 @@ async def start_pps_http_server(
                     nonce = int(data["nonce"])
                     bits = int(data["bits"], 16) if isinstance(data["bits"], str) else int(data["bits"])
                     dev_q = str(data.get("device") or "cpu").lower()
-                    # Verify anchor block hash & time from chain if available
-                    blk = get_block_info(anchor_height) if get_block_info else None
-                    if blk:
+                    # Verify anchor block hash & time from chain (fail closed when node lookup is configured)
+                    if get_block_info is not None:
+                        blk = get_block_info(anchor_height)
+                        if not blk:
+                            raise ValueError("Could not verify anchor block on chain")
                         if str(blk["hash"]).lower() != anchor_hash:
                             raise ValueError("Anchor hash does not match chain")
                         anchor_time = int(blk["time"])
@@ -1305,6 +1357,8 @@ async def start_pps_http_server(
                         share_target=share_target,
                         source="browser",
                     )
+                    if res.get("hitBlock") and on_solution_found is not None:
+                        on_solution_found()
                     writer.write(_http_response(200, "OK", res))
                 except ValueError as e:
                     writer.write(_http_response(400, "Bad Request", {"accepted": False, "error": str(e)}))

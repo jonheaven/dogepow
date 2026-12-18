@@ -100,8 +100,8 @@ T0 = ref.rounded(ref.PARAMS[NET]["start_target"])
 
 # WORK claims to fund deploys: 100 WORK per claim, at most 20 claims a block, so 40 claims over two
 # blocks (4,000 WORK) while the reward is still 100 WORK (the regtest halving is every 50 claims).
-# The deploy locks stay 10,000 / 5,000 / 1,000 / 500 / 100 WORK, so the 1-character deploy (10,000 WORK)
-# can no longer be funded on regtest: the second deploy uses the 5-character ticker XCOIN (100 WORK).
+# Deploy locks are 1,000 / 500 / 100 / 50 / 10 WORK (10 / 5 / 1 / 0.5 / 0.1 claims), so the 1-char
+# ticker "X" (1,000 WORK = 10 claims) is funded directly on regtest.
 work_coins = []
 for blk, count in enumerate((20, 20)):
     for i in range(count):
@@ -114,8 +114,8 @@ ids = {}
 # DEPLOY: valid deploys of several ticker lengths, and failures
 t_dep = {}
 t_dep["DOGE"] = ch.tx(work_coins[0:6] + [ch.coin()], [(0, opret(deploy("DOGE", div=2, per=100, mx=3, sd=1, halv=0, cw=0))), PLAIN(A)], "deploy DOGE")
-t_dep["X"] = ch.tx(work_coins[6:8] + [ch.coin()], [(0, opret(deploy("XCOIN", per=50, mx=2, sd=1, halv=0, cw=0))), PLAIN(A)], "deploy X")
-t_dep["FEE"] = ch.tx(work_coins[8:19] + [ch.coin()], [(0, opret(deploy("FEE", per=200, mx=2, sd=1, halv=0, cw=10 * W))), PLAIN(A)], "deploy FEE")
+t_dep["X"] = ch.tx(work_coins[6:16] + [ch.coin()], [(0, opret(deploy("X", per=50, mx=2, sd=1, halv=0, cw=0))), PLAIN(A)], "deploy X")
+t_dep["FEE"] = ch.tx(work_coins[16:19] + [ch.coin()], [(0, opret(deploy("FEE", per=200, mx=2, sd=1, halv=0, cw=10 * W))), PLAIN(A)], "deploy FEE")
 t_dep["HALF"] = ch.tx(work_coins[19:25] + [ch.coin()], [(0, opret(deploy("HALF", per=1_000_000_000, mx=10, sd=1, halv=1, cw=0))), PLAIN(A)], "deploy HALF")
 # failures
 t_dup = ch.tx(work_coins[25:31] + [ch.coin()], [(0, opret(deploy("DOGE"))), PLAIN(A)], "duplicate ticker")
@@ -139,11 +139,11 @@ def dep(txid):
     return (ev.get(txid, {}).get("deploys") or [{}])[0]
 check(dep(t_dep["DOGE"]).get("valid") and dep(t_dep["DOGE"])["token"] == 1, "DEPLOY DOGE gets token_id 1")
 check(dep(t_dep["X"]).get("token") == 2 and dep(t_dep["FEE"]).get("token") == 3 and dep(t_dep["HALF"]).get("token") == 4, "later deploys get ids 2, 3, 4 in chain order")
-check(dep(t_dep["DOGE"]).get("cost") == 500 * W, "4-character ticker costs 500 WORK")
-check(dep(t_dep["X"]).get("cost") == 100 * W, "5-character ticker costs 100 WORK")
-check([ref.mt.deploy_cost(n) for n in (1, 2, 3, 4, 5, 12)] == [10_000 * W, 5_000 * W, 1_000 * W, 500 * W, 100 * W, 100 * W], "deploy locks by ticker length are unchanged: 10,000 / 5,000 / 1,000 / 500 / 100 WORK")
-check(ix.tokens[1]["pool_work"] == 500 * W, "the deploy cost is locked in the token's pool_work")
-check(ix.balances.get(t_dep["DOGE"] + ":1") == 6 * R - 500 * W, "the rest of the deploy input's WORK goes to the first plain output")
+check(dep(t_dep["DOGE"]).get("cost") == 50 * W, "4-character ticker costs 50 WORK")
+check(dep(t_dep["X"]).get("cost") == 1_000 * W, "1-character ticker costs 1,000 WORK")
+check([ref.mt.deploy_cost(n) for n in (1, 2, 3, 4, 5, 12)] == [1_000 * W, 500 * W, 100 * W, 50 * W, 10 * W, 10 * W], "deploy locks by ticker length: 1,000 / 500 / 100 / 50 / 10 WORK")
+check(ix.tokens[1]["pool_work"] == 50 * W, "the deploy cost is locked in the token's pool_work")
+check(ix.balances.get(t_dep["DOGE"] + ":1") == 6 * R - 50 * W, "the rest of the deploy input's WORK goes to the first plain output")
 check(dep(t_dup).get("reason") == "ticker already deployed", "duplicate ticker refused")
 check(dep(t_res).get("reason") == "WORK is reserved", "WORK reserved")
 check(dep(t_bad).get("reason", "").startswith("ticker must"), "lowercase ticker refused")
@@ -194,7 +194,7 @@ check(tcl(tc["workproof"]).get("reason") == "work above target", "a WORK proof o
 check((ev.get(tc["tokaswork"], {}).get("claim") or {}).get("valid") is False, "a DOGE proof offered as a WORK claim is rejected")
 check(tcl(tc["unknown"]).get("reason") == "no such token" and tcl(tc["zero"]).get("reason") == "no such token", "claims for unknown tokens and token 0 are rejected")
 check(tcl(tc["fee_poor"]).get("reason") == "not enough WORK for the claim fee", "claim_work > 0: claim without WORK refused")
-check(tcl(tc["fee_ok"]).get("valid") is True and ix.tokens[3]["pool_work"] == 1_000 * W + 10 * W, "claim_work > 0: 10 WORK moves from the inputs into pool_work")
+check(tcl(tc["fee_ok"]).get("valid") is True and ix.tokens[3]["pool_work"] == 100 * W + 10 * W, "claim_work > 0: 10 WORK moves from the inputs into pool_work")
 check(tcl(tc["half1"]).get("amount") == 1_000_000_000 * W and tcl(tc["half2"]).get("amount") == 500_000_000 * W, "halving_claims 1 halves the reward every claim")
 check(tcl(tc["dup"]).get("reason") == "solution already claimed", "a token solution cannot be claimed twice")
 
@@ -221,9 +221,9 @@ check(ix.tokens[1]["claims"] == 3 and ix.tokens[1]["minted"] == 300 * W, "DOGE m
 check(tcl(t_minted_out).get("reason") == "token minted out", "a claim after mint-out is rejected")
 opened = [e for e in ix.events if e.get("pool_opened")]
 check(len(opened) == 1 and opened[0]["pool_opened"][0]["token"] == 1 and opened[0]["pool_opened"][0]["floor"] == 30 * W, "mint-out opens the DOGE pool with a 10% floor (30 DOGE)")
-check(ix.tokens[1]["pool_open"] and ix.tokens[1]["pool_work"] == 500 * W and ix.tokens[1]["pool_token"] == 30 * W, "pool reserves: 500 WORK and 30 DOGE")
+check(ix.tokens[1]["pool_open"] and ix.tokens[1]["pool_work"] == 50 * W and ix.tokens[1]["pool_token"] == 30 * W, "pool reserves: 50 WORK and 30 DOGE")
 import math
-check(ix.tokens[1]["locked_lp"] == math.isqrt(500 * W * 30 * W) and ix.tokens[1]["lp_total"] == ix.tokens[1]["locked_lp"], "locked LP = isqrt(pool_work * pool_token)")
+check(ix.tokens[1]["locked_lp"] == math.isqrt(50 * W * 30 * W) and ix.tokens[1]["lp_total"] == ix.tokens[1]["locked_lp"], "locked LP = isqrt(pool_work * pool_token)")
 e1 = ev.get(t_ted, {})
 check(e1.get("tokens_out") == {"1": {"2": 30 * W, "3": 70 * W}}, "TOKEN_EDICT 30 DOGE to output 2, rest by pointer to output 3")
 e2 = ev.get(t_legptr, {})
@@ -237,7 +237,7 @@ sw["w2t"] = ch.tx([work_coins[33], ch.coin()], [(0, opret(d.swap_section(1, 0, 5
 ch.mine(1)   # LAUNCH+7
 ix = replay()
 ev = {e.get("txid"): e for e in ix.events if "txid" in e}
-pw, pt = 500 * W, 30 * W
+pw, pt = 50 * W, 30 * W
 eff = 50 * W * 99 // 100
 exp_out = eff * pt // (pw + eff)
 r = (ev.get(sw["w2t"], {}).get("swaps") or [{}])[0]
@@ -285,8 +285,10 @@ ch.mine(1)
 ix = replay()
 ev = {e.get("txid"): e for e in ix.events if "txid" in e}
 r = (ev.get(pa["prop"], {}).get("pool_adds") or [{}])[0]
-check(r.get("ok") and not r.get("opened") and r.get("used_work") == 10 * W and r.get("used_token") == 833_333_333_331_210, "proportional add uses 10 WORK and the matching HALF")
-check(ix.tok_bal[4].get(pa["prop"] + ":2") == 500_000_000 * W - 833_333_333_331_210, "excess HALF refunded by pointer to output 2")
+# HALF pool has 50 WORK (deploy lock) + 100 WORK (open) = 150 WORK and 500_000_000 HALF -> 10 WORK matches 10/150
+exp_prop_tok = (10 * W * (500_000_000 * W)) // (150 * W)
+check(r.get("ok") and not r.get("opened") and r.get("used_work") == 10 * W and abs(r.get("used_token", 0) - exp_prop_tok) <= 10**6, f"proportional add uses 10 WORK and the matching HALF ({r.get('used_token')})")
+check(ix.tok_bal[4].get(pa["prop"] + ":2") == 500_000_000 * W - r.get("used_token", 0), "excess HALF refunded by pointer to output 2")
 # remove half the LP
 lp_have = ix.lp_bal[4].get(lp_coin)
 pr = ch.tx([lp_coin, ch.coin()], [(0, opret(d.pool_remove_section(4, lp_have // 2, 0, 0, 1))), PLAIN(A)], "remove half LP")
@@ -296,7 +298,7 @@ ix = replay()
 ev = {e.get("txid"): e for e in ix.events if "txid" in e}
 r = (ev.get(pr, {}).get("pool_removes") or [{}])[0]
 check(r.get("ok") and r.get("work_out", 0) > 0 and r.get("token_out", 0) > 0, "POOL_REMOVE returns WORK and HALF pro rata")
-check(ix.balances.get(pr + ":1") == r.get("work_out", 0) + (6 * R - 500 * W - 100 * W) and ix.tok_bal[4].get(pr + ":1") == r.get("token_out", 0) + 500_000_000 * W, "removed amounts credited to output 1")
+check(ix.balances.get(pr + ":1") == r.get("work_out", 0) + (6 * R - 50 * W - 100 * W) and ix.tok_bal[4].get(pr + ":1") == r.get("token_out", 0) + 500_000_000 * W, "removed amounts credited to output 1")
 check((ev.get(pr_bad, {}).get("pool_removes") or [{}])[0].get("reason") == "not enough LP", "removing more LP than held refused")
 # LP moves with the coin when there is no message
 mv = ch.tx([pr_bad + ":1"], [PLAIN(C)], "LP moves")

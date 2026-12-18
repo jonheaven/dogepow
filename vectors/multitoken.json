@@ -627,18 +627,6 @@
      "inputs": [
       "1be6b6330df9de45dca14289a7435b39b7204de81771efbdf8b13c0532e10794:1",
       "98ad771caa11cc229c50821fe5280be8a0792459809157e950195483d6e04120:1",
-      "b53addc453417c7a7e54710d9f0ed61a851d48238c0af3c5851a9dc61ca57627:0"
-     ],
-     "label": "deploy X",
-     "outputs": [
-      "6a1544505701040558434f494e0080e497d01202010000",
-      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
-     ],
-     "txid": "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1"
-    },
-    {
-     "coinbase": false,
-     "inputs": [
       "cbc238e7c03c50874ca7acb19245ccb2745858e8d29d1936bed84c18b8061bdf:1",
       "cf7088f0733c3d57c7d854b3b8998cc45edcf17d178eb738534e4ec34b393f05:1",
       "8574d9651c23f783aba2196eed09872455a319f051afacdc790b2b113b67e198:1",
@@ -647,6 +635,18 @@
       "eb2cee6899a59f7e364162eb6f14f0b4f35420794589e1415886dd8fcfbe6f80:1",
       "b08cd62ef9b1d63a86d7cfcd49091d3cb99bebbdedc9c0b5e3620b6949964cd0:1",
       "bcdc195f38f1b0d99e67653c95482726774a513501b500d49e14fb1e2dda27c5:1",
+      "b53addc453417c7a7e54710d9f0ed61a851d48238c0af3c5851a9dc61ca57627:0"
+     ],
+     "label": "deploy X",
+     "outputs": [
+      "6a11445057010401580080e497d01202010000",
+      "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
+     ],
+     "txid": "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1"
+    },
+    {
+     "coinbase": false,
+     "inputs": [
       "fea3b8096d9f424aa7aeed1cf2b45fe1235f2005d58828d6f4009213e150e9c3:1",
       "13ccc1419047a31962f7e570106d40623649c3cd51037f8e85e3223c9161a9dd:1",
       "075ee21f9cfd2f96ee64431b9c15fdea434993ec6a7c6f4972f8020d09ab59d6:1",
@@ -1308,7 +1308,7 @@
      ],
      "label": "remove all HALF LP",
      "outputs": [
-      "6a10445057010904e4d89bac9ed002000001",
+      "6a10445057010904f2f1aeace3f002000001",
       "76a914a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a188ac"
      ],
      "txid": "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981"
@@ -1359,11 +1359,10 @@
   "balances": {
    "16fa0a5326964cbacd6c9fbd368c7c8fcb51db26b76ad8bc38a0ebe507875b43:1": 10000000000,
    "20503f948b01c6a4e2c8282fee02b1d5f6250c89b658087c66ebdd1ed405bfa7:1": 10000000000,
-   "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6:2": 9000000000,
-   "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1:1": 10000000000,
+   "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6:2": 54000000000,
    "435ea6802c6a89cf0e4fc04fd79a8c1ce2655756b532f72637f3beadc9d50edd:1": 10000000000,
    "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981:1": 61000000000,
-   "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14:1": 10000000000,
+   "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14:1": 20000000000,
    "7e3f871585e4e87062f187d7b95e0c7665247a2e72eff08bb81c7b67fbaff4e1:1": 10000000000,
    "9650d4a3710ac2269a547ecf6b3b60c761f9163be4651848bdf4216a5081e0d6:1": 10000000000,
    "a1017f4809958d42b54d2416b4fd81b86a10309685f35b0809b27786e1b2fce1:1": 9000000000,
@@ -1371,7 +1370,7 @@
    "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e:1": 5000000000,
    "da3846f8cfcb20865001797cb748a20bdb484796073ec18130e9cdecb8b62b33:1": 10000000000,
    "e5cbff0d27ba34306b1aaf646f512c29c99a3f92993742a4f2bee454d3993cf6:1": 10000000000,
-   "fa3f2048dc4b42b531325bbbe32820f73680e5f27778fd5282e82d3955b60f21:1": 14638063504
+   "fa3f2048dc4b42b531325bbbe32820f73680e5f27778fd5282e82d3955b60f21:1": 3963904145
   },
   "events": [
    {
@@ -1937,7 +1936,7 @@
    {
     "deploys": [
      {
-      "cost": 50000000000,
+      "cost": 5000000000,
       "ticker": "DOGE",
       "token": 1,
       "valid": true
@@ -1946,46 +1945,44 @@
     "height": 103,
     "in": 60000000000,
     "out": {
-     "1": 10000000000
+     "1": 55000000000
     },
     "txid": "53b0e4c68c96c88c058749f8559d483068fe2781bbda26e4ecf884105d076841"
    },
    {
     "deploys": [
      {
-      "cost": 10000000000,
-      "ticker": "XCOIN",
+      "cost": 100000000000,
+      "ticker": "X",
       "token": 2,
       "valid": true
      }
     ],
     "height": 103,
-    "in": 20000000000,
-    "out": {
-     "1": 10000000000
-    },
+    "in": 100000000000,
+    "out": {},
     "txid": "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1"
    },
    {
     "deploys": [
      {
-      "cost": 100000000000,
+      "cost": 10000000000,
       "ticker": "FEE",
       "token": 3,
       "valid": true
      }
     ],
     "height": 103,
-    "in": 110000000000,
+    "in": 30000000000,
     "out": {
-     "1": 10000000000
+     "1": 20000000000
     },
     "txid": "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14"
    },
    {
     "deploys": [
      {
-      "cost": 50000000000,
+      "cost": 5000000000,
       "ticker": "HALF",
       "token": 4,
       "valid": true
@@ -1994,7 +1991,7 @@
     "height": 103,
     "in": 60000000000,
     "out": {
-     "1": 10000000000
+     "1": 55000000000
     },
     "txid": "0892e101c852d4aab2ded54021c934145677a39b490a57f0b6c8157ab923d401"
    },
@@ -2278,9 +2275,9 @@
     "pool_opened": [
      {
       "floor": 3000000000,
-      "locked_lp": 12247448713,
+      "locked_lp": 3872983346,
       "pool_token": 3000000000,
-      "pool_work": 50000000000,
+      "pool_work": 5000000000,
       "token": 1
      }
     ],
@@ -2381,7 +2378,7 @@
     "swaps": [
      {
       "amount_in": 5000000000,
-      "amount_out": 270245677,
+      "amount_out": 1492462311,
       "direction": 0,
       "ok": true,
       "out": 1,
@@ -2390,7 +2387,7 @@
     ],
     "tokens_out": {
      "1": {
-      "1": 270245677
+      "1": 1492462311
      }
     },
     "txid": "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e"
@@ -2422,12 +2419,12 @@
     "height": 109,
     "in": 0,
     "out": {
-     "1": 14638063504
+     "1": 3963904145
     },
     "swaps": [
      {
       "amount_in": 1000000000,
-      "amount_out": 14638063504,
+      "amount_out": 3963904145,
       "direction": 1,
       "ok": true,
       "out": 1,
@@ -2461,13 +2458,15 @@
    },
    {
     "height": 110,
-    "in": 10000000000,
+    "in": 55000000000,
     "lp_out": {
      "4": {
       "1": 22360679774997
      }
     },
-    "out": {},
+    "out": {
+     "1": 45000000000
+    },
     "pool_adds": [
      {
       "lp": 22360679774997,
@@ -2493,24 +2492,24 @@
    },
    {
     "height": 111,
-    "in": 10000000000,
+    "in": 55000000000,
     "lp_out": {
      "4": {
-      "1": 372677996249
+      "1": 1490711984999
      }
     },
     "out": {
-     "2": 9000000000
+     "2": 54000000000
     },
     "pool_adds": [
      {
-      "lp": 372677996249,
+      "lp": 1490711984999,
       "ok": true,
       "opened": false,
       "out": 1,
       "token": 4,
       "token_in": 50000000000000000,
-      "used_token": 833333333331210,
+      "used_token": 3333333333331545,
       "used_work": 1000000000,
       "work_in": 1000000000
      }
@@ -2520,14 +2519,14 @@
     },
     "tokens_out": {
      "4": {
-      "2": 49166666666668790
+      "2": 46666666666668455
      }
     },
     "txid": "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6"
    },
    {
     "height": 112,
-    "in": 0,
+    "in": 45000000000,
     "lp_in": {
      "4": 22360679774997
     },
@@ -2537,7 +2536,7 @@
      }
     },
     "out": {
-     "1": 29999999999
+     "1": 52499999999
     },
     "pool_removes": [
      {
@@ -2546,7 +2545,7 @@
       "out": 1,
       "token": 4,
       "token_out": 24999999999998882,
-      "work_out": 29999999999
+      "work_out": 7499999999
      }
     ],
     "tokens_in": {
@@ -2563,11 +2562,11 @@
     "height": 112,
     "in": 0,
     "lp_in": {
-     "4": 372677996249
+     "4": 1490711984999
     },
     "lp_out": {
      "4": {
-      "1": 372677996249
+      "1": 1490711984999
      }
     },
     "out": {},
@@ -2585,11 +2584,11 @@
     "height": 113,
     "in": 0,
     "lp_in": {
-     "4": 372677996249
+     "4": 1490711984999
     },
     "lp_out": {
      "4": {
-      "0": 372677996249
+      "0": 1490711984999
      }
     },
     "out": {},
@@ -2618,21 +2617,21 @@
    },
    {
     "height": 115,
-    "in": 29999999999,
+    "in": 52499999999,
     "lp_in": {
-     "4": 11553017883748
+     "4": 12671051872498
     },
     "out": {
      "1": 61000000000
     },
     "pool_removes": [
      {
-      "lp": 11553017883748,
+      "lp": 12671051872498,
       "ok": true,
       "out": 1,
       "token": 4,
-      "token_out": 25833333333332328,
-      "work_out": 31000000001
+      "token_out": 28333333333332663,
+      "work_out": 8500000001
      }
     ],
     "tokens_in": {
@@ -2640,7 +2639,7 @@
     },
     "tokens_out": {
      "4": {
-      "1": 100833333333331210
+      "1": 103333333333331545
      }
     },
     "txid": "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981"
@@ -2682,22 +2681,22 @@
      "475d90747b476a44306b96115017cd0540df3b835b319b3e048a0e1312bf2cc8:0": 10000000000,
      "6a0606638f5721f2913544ecff5bc7b3d75aae4e1973889e64e9a812eed7fe48:1": 3000000000,
      "79042b0589409ac4e5b5d5ea668381f9649c89e67f3402408e53cdf9f7ac61cf:2": 10000000000,
-     "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e:1": 270245677,
+     "b951115e09b607b4ecdeaac98aba8cc5f1d9e25289ad922c22db1a15bee77e3e:1": 1492462311,
      "fa3f2048dc4b42b531325bbbe32820f73680e5f27778fd5282e82d3955b60f21:1": 6000000000
     },
     "3": {
      "a1017f4809958d42b54d2416b4fd81b86a10309685f35b0809b27786e1b2fce1:1": 20000000000
     },
     "4": {
-     "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6:2": 49166666666668790,
-     "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981:1": 100833333333331210
+     "22578841c4fec1ed1627813da4ffda8a6cdf93918ab5d4fd0ad940941e37bde6:2": 46666666666668455,
+     "57114f83d92db2ffd3ef5e4839a5df66d80aecea9db79c45f2bab02bd0fff981:1": 103333333333331545
     }
    },
    "tokens": [
     {
      "claim_work": 0,
      "claims": 3,
-     "deploy_cost": 50000000000,
+     "deploy_cost": 5000000000,
      "deploy_height": 103,
      "deploy_txid": "53b0e4c68c96c88c058749f8559d483068fe2781bbda26e4ecf884105d076841",
      "divisibility": 2,
@@ -2710,11 +2709,11 @@
      "next_bits": "200fffff",
      "per_claim": 10000000000,
      "pool": {
-      "locked_lp": 12247448713,
-      "lp": 12247448713,
+      "locked_lp": 3872983346,
+      "lp": 3872983346,
       "open": true,
-      "token": 3729754323,
-      "work": 40361936496
+      "token": 2507537689,
+      "work": 6036095855
      },
      "reward": 10000000000,
      "start_difficulty": 1,
@@ -2723,7 +2722,7 @@
     {
      "claim_work": 0,
      "claims": 0,
-     "deploy_cost": 10000000000,
+     "deploy_cost": 100000000000,
      "deploy_height": 103,
      "deploy_txid": "2eb7e2ac97503326a2dcfff91e605f011b29f49b36c21926307266208acfd6f1",
      "divisibility": 0,
@@ -2740,16 +2739,16 @@
       "lp": 0,
       "open": false,
       "token": 0,
-      "work": 10000000000
+      "work": 100000000000
      },
      "reward": 5000000000,
      "start_difficulty": 1,
-     "ticker": "XCOIN"
+     "ticker": "X"
     },
     {
      "claim_work": 1000000000,
      "claims": 1,
-     "deploy_cost": 100000000000,
+     "deploy_cost": 10000000000,
      "deploy_height": 103,
      "deploy_txid": "6b91dee6a7301a38ce223fac7b32116343cf6843b5229b431d0257e558bf0a14",
      "divisibility": 0,
@@ -2766,7 +2765,7 @@
       "lp": 0,
       "open": false,
       "token": 0,
-      "work": 101000000000
+      "work": 11000000000
      },
      "reward": 20000000000,
      "start_difficulty": 1,
@@ -2775,7 +2774,7 @@
     {
      "claim_work": 0,
      "claims": 2,
-     "deploy_cost": 50000000000,
+     "deploy_cost": 5000000000,
      "deploy_height": 103,
      "deploy_txid": "0892e101c852d4aab2ded54021c934145677a39b490a57f0b6c8157ab923d401",
      "divisibility": 0,
@@ -2803,12 +2802,12 @@
   "summary": {
    "burned": 0,
    "claims": 40,
-   "coins": 15,
+   "coins": 14,
    "epoch": 0,
    "height": 116,
    "minted": 400000000000,
    "next_bits": "1e100000",
-   "supply": 248638063504
+   "supply": 282963904145
   }
  },
  "labels": {

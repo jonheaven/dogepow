@@ -245,17 +245,17 @@ class TestPps(unittest.TestCase):
         tde = FakeTde("empty")
         eng = self._make_engine(node_call=fake_node, tde_client=tde)
 
-        # Credit small balance below 10 WORK threshold
+        # Credit small balance below 1 WORK threshold (0.5 WORK)
         eng.store.record_share(
             work_hash="01" * 32, address=self.miner_addr, token_id=0, ticker="WORK", divisibility=8,
             anchor_height=self.anchor_height, share_target=self.work_share_target,
-            full_target=self.work_full_target, reward=100 * 10**8, credit=1 * 10**8,
+            full_target=self.work_full_target, reward=100 * 10**8, credit=50_000_000,
             is_solution=False, source="browser",
         )
         with self.assertRaisesRegex(ValueError, "Minimum withdrawal"):
             asyncio.run(eng.withdraw(self.miner_addr, 0))
 
-        # Credit 15 WORK (above 10 WORK min payout)
+        # Credit 15 WORK (above 1 WORK min payout) -> total 15.5 WORK
         eng.store.record_share(
             work_hash="02" * 32, address=self.miner_addr, token_id=0, ticker="WORK", divisibility=8,
             anchor_height=self.anchor_height, share_target=self.work_share_target,
@@ -266,7 +266,7 @@ class TestPps(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "waiting for claimed WORK"):
             asyncio.run(eng.withdraw(self.miner_addr, 0))
         info = eng.miner_info(self.miner_addr)
-        self.assertEqual(int(info["balances"][0]["pending"]), 16 * 10**8)
+        self.assertEqual(int(info["balances"][0]["pending"]), 15 * 10**8 + 50_000_000)
         self.assertEqual(int(info["balances"][0]["paid"]), 0)
         self.assertEqual(info["recentPayouts"][0]["status"], "failed")
 
@@ -275,11 +275,11 @@ class TestPps(unittest.TestCase):
         out = asyncio.run(eng.withdraw(self.miner_addr, 0))
         self.assertTrue(out["ok"])
         self.assertEqual(out["txid"], "ff" * 32)
-        self.assertEqual(int(out["amount"]), 16 * 10**8)
+        self.assertEqual(int(out["amount"]), 15 * 10**8 + 50_000_000)
         self.assertEqual(len(broadcasted), 1)
         info2 = eng.miner_info(self.miner_addr)
         self.assertEqual(int(info2["balances"][0]["pending"]), 0)
-        self.assertEqual(int(info2["balances"][0]["paid"]), 16 * 10**8)
+        self.assertEqual(int(info2["balances"][0]["paid"]), 15 * 10**8 + 50_000_000)
         self.assertEqual(info2["recentPayouts"][0]["status"], "sent")
 
     def test_http_api_endpoints(self):
@@ -312,6 +312,49 @@ class TestPps(unittest.TestCase):
 
         asyncio.run(run_http())
 
+
+
+    def test_security_claim_work_rejected_and_tde_fail_closed(self):
+        def fee_tok_meta(ref_tok):
+            if str(ref_tok) in ("9", "FEETOK"):
+                return {
+                    "token_id": 9, "ticker": "FEETOK", "divisibility": 8,
+                    "reward": 100 * 10**8, "per_claim": 100 * 10**8,
+                    "full_target": self.work_full_target, "bits": d.target_to_bits(self.work_full_target),
+                    "claim_work": 10 * 10**8, "minted_out": False,
+                }
+            return None
+
+        class BrokenTde:
+            def get(self, path, timeout=8.0):
+                if "dogepow/address" in path:
+                    raise RuntimeError("indexer down")
+                return [{"txid": "11" * 32, "vout": 0, "satoshis": 50_000_000}]
+
+        eng = pps.PpsEngine(
+            network="mainnet",
+            wallet_path=os.path.join(self.tmp.name, "w_sec.json"),
+            db_path=os.path.join(self.tmp.name, "d_sec.db"),
+            get_tip=lambda: {"height": self.anchor_height, "hash": self.anchor_hash, "time": self.anchor_time},
+            get_token_info=fee_tok_meta,
+            tde_client=BrokenTde(),
+            launch_height=100,
+        )
+        try:
+            job = eng.make_browser_job(9)
+            self.assertFalse(job["live"])
+            self.assertIn("claim_work", job["reason"])
+            with self.assertRaisesRegex(ValueError, "claim_work"):
+                eng.verify_and_record_share(
+                    address=self.miner_addr, token_id=9,
+                    anchor_height=self.anchor_height, anchor_hash=self.anchor_hash, anchor_time=self.anchor_time,
+                    version=d.VERSION_BASE, ntime=self.anchor_time, en1=b"\x00\x00\x00\x01", en2=b"\x00\x00\x00\x01",
+                    nonce=0, bits=d.target_to_bits(self.work_full_target), share_target=self.work_share_target,
+                )
+            with self.assertRaises(RuntimeError):
+                eng._pool_utxos()
+        finally:
+            eng.store.conn.close()
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

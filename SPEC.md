@@ -311,11 +311,11 @@ the new token's `pool_work` reserve:
 
 | Ticker length | Cost |
 |---|---|
-| 1 | 10,000 WORK |
-| 2 | 5,000 WORK |
-| 3 | 1,000 WORK |
-| 4 | 500 WORK |
-| 5–12 | 100 WORK |
+| 1 | 1,000 WORK |
+| 2 | 500 WORK |
+| 3 | 100 WORK |
+| 4 | 50 WORK |
+| 5–12 | 10 WORK |
 
 The deploy is rejected, and nothing is taken, when the ticker has a character outside `A`–`Z` and `0`–`9`,
 is `WORK`, is already deployed, divisibility is above 8, `per_claim` or `max_claims` is 0, the max supply
