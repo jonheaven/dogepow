@@ -15,7 +15,7 @@ claim whose fee is above --max-fee is not sent.
 
   python bridge.py --conf C:/path/dogecoin.conf [--bind 127.0.0.1] [--port 3334] [--difficulty 100000]
 """
-import argparse, asyncio, base64, copy, hashlib, json, os, struct, sys, time, urllib.error, urllib.request
+import argparse, asyncio, base64, copy, hashlib, json, math, os, struct, sys, time, urllib.error, urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reference"))
 import dogepow as d  # noqa: E402
@@ -314,6 +314,10 @@ class Client:
         self.payout = None  # (address, script_type, hash160)
         self.subscribed = False
         self.window = []  # share times, for vardiff
+        # share difficulty in effect when each job was sent: a miner applies a new difficulty from its
+        # next job, so shares on older jobs are judged by the difficulty they were mined at
+        self.job_diff = {}
+        self.submitted = False  # a share came in: the miner can no longer choose its own difficulty
 
     def send(self, obj):
         self.w.write((json.dumps(obj) + "\n").encode())
@@ -325,6 +329,9 @@ class Client:
         if not (self.subscribed and self.payout):
             return
         _, st, h160 = self.payout
+        self.job_diff[job.id] = self.diff
+        while len(self.job_diff) > KEEP_JOBS + 2:
+            self.job_diff.pop(next(iter(self.job_diff)))
         self.send({"id": None, "method": "mining.notify", "params": [
             job.id, job.stratum_prevhash(), d.coinb1(self.b.args.network, st, h160).hex(), d.COINB2.hex(), [],
             f"{d.VERSION_BASE:08x}", f"{job.bits:08x}", f"{job.time:08x}", clean]})
@@ -376,8 +383,11 @@ class Client:
         elif method == "mining.extranonce.subscribe":
             self.reply(mid, False)
         elif method == "mining.suggest_difficulty":
-            if p:
-                self.diff = max(self.b.args.min_share_difficulty, float(p[0]))
+            # only before the first share: re-sending it later would drop vardiff back to the floor and
+            # let one connection flood the bridge with cheap shares
+            want = float(p[0]) if p and isinstance(p[0], (int, float, str)) else math.nan
+            if not self.submitted and math.isfinite(want):
+                self.diff = max(self.b.args.min_share_difficulty, want)
             self.reply(mid, True)
         elif method == "mining.authorize":
             user = str(p[0] if p else "").split(".")[0]
@@ -411,6 +421,7 @@ class Client:
         if not self.payout or len(p) < 5:
             self.reply(mid, False, [ERR_AUTH, "not authorized", None])
             return
+        self.submitted = True
         _, jid, en2_hex, ntime_hex, nonce_hex = p[:5]
         job = b.jobs.get(jid)
         if not job:
@@ -434,7 +445,9 @@ class Client:
             b.stats["rejected"] += 1
             self.reply(mid, False, [ERR_DUP, "duplicate share", None])
             return
-        if h > int(d.DIFF1_TARGET / self.diff):
+        need = min(self.diff, self.job_diff.get(jid, self.diff))
+        # a solution always counts, whatever the share difficulty
+        if h > job.target and h > int(d.DIFF1_TARGET / need):
             b.stats["rejected"] += 1
             self.reply(mid, False, [ERR_LOW, "low difficulty share", None])
             return
@@ -481,7 +494,7 @@ async def main():
     ap.add_argument("--port", type=int, default=3334)
     ap.add_argument("--difficulty", type=float, default=100000, help="protocol difficulty (SPEC START_DIFFICULTY)")
     ap.add_argument("--share-difficulty", type=float, default=1000)
-    ap.add_argument("--min-share-difficulty", type=float, default=0.0001)
+    ap.add_argument("--min-share-difficulty", type=float, help="vardiff and suggest_difficulty floor (default 1 on mainnet, 0.0001 elsewhere)")
     ap.add_argument("--share-seconds", type=float, default=10, help="vardiff aims for one share this often")
     ap.add_argument("--poll", type=float, default=2)
     ap.add_argument("--max-clients", type=int, default=2000, help="refuse connections beyond this many miners")
@@ -498,6 +511,8 @@ async def main():
     ap.add_argument("--target-bits", help="protocol target as compact bits (overrides --difficulty), e.g. 1f400000")
     ap.add_argument("--solutions", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "solutions.jsonl"))
     args = ap.parse_args()
+    if args.min_share_difficulty is None:
+        args.min_share_difficulty = 1.0 if args.network == "mainnet" else 0.0001
     if args.network == "mainnet" and args.launch is None and not args.no_launch:
         args.launch = ref.MAINNET_LAUNCH
     if args.broadcast and args.network == "mainnet" and not args.spend_real_doge:
