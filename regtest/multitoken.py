@@ -124,6 +124,7 @@ t_bad = ch.tx([ch.coin()], [(0, opret(deploy("bad"))), PLAIN(A)], "lowercase tic
 t_poor = ch.tx([ch.coin()], [(0, opret(deploy("POOR"))), PLAIN(A)], "no WORK for deploy")
 t_len = ch.tx([ch.coin()], [(0, opret(raw=bytes([4, 13]) + b"A" * 13 + bytes([0]) + b"\x01\x01\x01\x00\x00")), PLAIN(A)], "ticker length 13")
 t_div = ch.tx([work_coins[31], ch.coin()], [(0, opret(deploy("DIVV", div=9))), PLAIN(A)], "divisibility 9")
+t_ovf = ch.tx([ch.coin()], [(0, opret(d.deploy_section("OVFF", 0, (1 << 64) - 1, 1, 1, 0, 0))), PLAIN(A)], "max_supply + 10% floor > u64")
 ch.mine(1)   # LAUNCH+2
 
 def replay():
@@ -150,6 +151,7 @@ check(dep(t_bad).get("reason", "").startswith("ticker must"), "lowercase ticker 
 check(dep(t_poor).get("reason") == "not enough WORK", "deploy without WORK refused")
 check("ticker length" in ev.get(t_len, {}).get("malformed", ""), "ticker length 13 is malformed")
 check(dep(t_div).get("reason") == "divisibility above 8", "divisibility 9 refused")
+check(dep(t_ovf).get("reason") == "max supply above 2^64-1", "max_supply + 10% pool floor > 2^64-1 refused")
 check(len(ix.tokens) == 4, "only the 4 valid deploys exist")
 
 # ---------- TOKEN_CLAIM, TOKEN_EDICT, POINTER ----------
@@ -170,6 +172,8 @@ s_tok_as_work = solve(anchor, A, T0, token=1)
 tc["tokaswork"] = ch.tx([ch.coin()], [(0, opret(claim(1, s_tok_as_work))), PLAIN(A)], "DOGE proof offered as WORK claim")
 tc["unknown"] = ch.tx([ch.coin()], [(0, opret(tclaim(9, 1, s_doge))), PLAIN(A)], "claim for token 9")
 tc["zero"] = ch.tx([ch.coin()], [(0, opret(tclaim(0, 1, s_doge))), PLAIN(A)], "claim for token 0")
+s_pre = solve(LAUNCH, A, TT[1], token=1)
+tc["predeploy"] = ch.tx([ch.coin()], [(0, opret(tclaim(1, 1, s_pre))), PLAIN(A)], "DOGE claim anchored before deploy_height")
 # FEE token: claim_work = 10 WORK
 s_fee = solve(anchor, Bs, TT[3], token=3)
 tc["fee_poor"] = ch.tx([ch.coin()], [(0, opret(tclaim(3, 1, s_fee))), PLAIN(Bs)], "FEE claim without WORK")
@@ -193,6 +197,7 @@ check(tcl(tc["cross"]).get("reason") == "work above target", "a DOGE proof offer
 check(tcl(tc["workproof"]).get("reason") == "work above target", "a WORK proof offered as a DOGE claim is rejected")
 check((ev.get(tc["tokaswork"], {}).get("claim") or {}).get("valid") is False, "a DOGE proof offered as a WORK claim is rejected")
 check(tcl(tc["unknown"]).get("reason") == "no such token" and tcl(tc["zero"]).get("reason") == "no such token", "claims for unknown tokens and token 0 are rejected")
+check(tcl(tc["predeploy"]).get("reason") == "anchor outside the window", "TOKEN_CLAIM anchored before deploy_height is rejected (no premining)")
 check(tcl(tc["fee_poor"]).get("reason") == "not enough WORK for the claim fee", "claim_work > 0: claim without WORK refused")
 check(tcl(tc["fee_ok"]).get("valid") is True and ix.tokens[3]["pool_work"] == 100 * W + 10 * W, "claim_work > 0: 10 WORK moves from the inputs into pool_work")
 check(tcl(tc["half1"]).get("amount") == 1_000_000_000 * W and tcl(tc["half2"]).get("amount") == 500_000_000 * W, "halving_claims 1 halves the reward every claim")

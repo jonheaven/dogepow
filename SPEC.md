@@ -304,7 +304,7 @@ All fit Dogecoin's 80-byte OP_RETURN relay limit.
 | halving_claims | 0 means the reward never halves; otherwise it halves every this many valid claims |
 | claim_work | WORK base units taken from the inputs by each valid claim of this token and added to its pool; 0 for pure proof of work |
 
-`max_supply = per_claim × max_claims` must be at most 2^64−1.
+`max_supply = per_claim × max_claims` plus the mint-out pool floor `max(1, max_supply / 10)` must be at most 2^64−1.
 
 **Deploy cost by ticker length**, in WORK, taken from the transaction's unallocated WORK and locked into
 the new token's `pool_work` reserve:
@@ -363,7 +363,7 @@ A TOKEN_CLAIM is valid when:
 
 1. `token_id` names a deployed token.
 2. Output `out` exists and is P2PKH or P2SH.
-3. The anchor is in the window: `LAUNCH_HEIGHT ≤ anchor < claim_height` and within `ANCHOR_WINDOW`.
+3. The anchor is in the window: `max(LAUNCH_HEIGHT, deploy_height) ≤ anchor < claim_height` and within `ANCHOR_WINDOW` (so no one can pre-mine a token on an older anchor before its DEPLOY confirms).
 4. The version and time rules of §3.2 hold.
 5. The work hash meets the claim target (§11.2).
 6. This token has not already accepted this work hash.

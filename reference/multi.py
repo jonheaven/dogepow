@@ -94,14 +94,14 @@ class Multi:
         pay = payout_of(outputs[s["out"]])
         if pay is None:
             return "payout output is not P2PKH or P2SH"
-        if not (self.launch <= s["anchor"] < height and height - s["anchor"] <= self.p["anchor_window"]):
+        tok = self.tokens[tid]
+        if not (max(self.launch, tok["deploy_height"]) <= s["anchor"] < height and height - s["anchor"] <= self.p["anchor_window"]):
             return "anchor outside the window"
         if not d.version_ok(s["version"]):
             return "version"
         anchor_hash, anchor_time = self.anchor_lookup(s["anchor"])
         if not anchor_time <= s["time"] <= anchor_time + TIME_WINDOW:
             return "time outside the window"
-        tok = self.tokens[tid]
         target = self.tok_target_for_anchor(tok, s["anchor"])
         if target is None or self.tok_target_for_anchor(tok, height) is None:
             return "anchor outside the window"
@@ -329,7 +329,7 @@ class Multi:
             why = "divisibility above 8"
         elif f["per_claim"] == 0 or f["max_claims"] == 0:
             why = "per_claim and max_claims must be above 0"
-        elif f["per_claim"] * f["max_claims"] > U64M:
+        elif (ms := f["per_claim"] * f["max_claims"]) + max(1, ms // 10) > U64M:
             why = "max supply above 2^64-1"
         elif f["start_difficulty"] < 1:
             why = "start_difficulty below 1"

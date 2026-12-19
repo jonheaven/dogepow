@@ -321,9 +321,6 @@ if __name__ == "__main__":
 
 
 EXTENDED = {d.SEC_DEPLOY, d.SEC_TOKEN_CLAIM, d.SEC_TOKEN_EDICT, d.SEC_SWAP, d.SEC_POOL_ADD, d.SEC_POOL_REMOVE}
-MAX_TOKEN_CLAIMS = 2   # per message; WORK allows one CLAIM
-
-
 def has_extended(body: bytes) -> bool:
     """Whether the message has a section 0x04-0x09 at a section boundary. Legacy messages are parsed
     exactly as before; this scan only decides which parser runs, and both reject malformed legacy
@@ -352,7 +349,7 @@ def parse_multi(data: bytes):
     """Sections of a message that uses 0x04-0x09, in order, or raise Malformed. Output indexes are
     checked by the caller."""
     i, ops = 0, []
-    n_claim = n_pointer = n_tclaim = 0
+    n_claim = n_pointer = 0
     def fixed(n):
         nonlocal i
         if i + n > len(data):
@@ -393,7 +390,6 @@ def parse_multi(data: bytes):
             ops.append(("deploy", dict(ticker=tick, divisibility=div, per_claim=vals[0], max_claims=vals[1],
                                        start_difficulty=vals[2], halving_claims=vals[3], claim_work=vals[4])))
         elif kind == d.SEC_TOKEN_CLAIM:
-            n_tclaim += 1
             tid, i = read_varint(data, i)
             b = fixed(25)
             version, anchor, t = struct.unpack("<III", b[1:13])
