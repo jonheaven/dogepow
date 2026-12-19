@@ -1,20 +1,28 @@
 # DogePoW — mined tokens on Dogecoin (draft 0.1)
 
 > The protocol is called **DogePoW** and its base token **WORK** (names kept for launch). Mainnet
-> launches at block **6,505,000**; the parameters in §2 are the launch values.
+> launches at block **6,505,000**, and it launches as a **multi-token** protocol: WORK (token id 0),
+> permissionless deployed tokens that are each mined with their own proof of work, and automatic
+> WORK/TOKEN liquidity pools and swaps (§9–§15) are all live from that block. The parameters in §2 are
+> the launch values.
 
 ## 1. The idea
 
-WORK is a token on Dogecoin that can only come into existence by proof of work. Anyone with SHA-256
-hardware — a Bitaxe, a Bitcoin ASIC, a GPU or a CPU — hashes for it. A valid solution is claimed in an
-ordinary Dogecoin transaction, and every indexer that follows this spec credits the same reward to the
-same coin. WORK then becomes the fuel of the protocol: it is locked to deploy other
-tokens (§9–§13), each mined with its own proof of work and traded in its own WORK pool.
+DogePoW is a protocol for tokens on Dogecoin that can only come into existence by proof of work. Its
+base token is WORK. Anyone with SHA-256 hardware — a Bitaxe, a Bitcoin ASIC, a GPU or a CPU — hashes
+for it, or mines from a phone or computer in the browser. A valid solution is claimed in an ordinary
+Dogecoin transaction, and every indexer that follows this spec credits the same reward to the same coin.
+
+From the same launch block, WORK is also the fuel of a multi-token protocol: anyone can lock WORK to
+deploy another token (§10). Each deployed token is mined with its own SHA-256d proof of work (§11).
+When a token is mined out, the protocol opens a WORK/TOKEN liquidity pool for it by itself (§11.4),
+where anyone can swap (§13.1) or add and remove liquidity (§13.2–§13.3). There is no premine and no
+team allocation for WORK or for any deployed token.
 
 Design goals:
 
 - **Stock miners work.** The work is an 80-byte, Bitcoin-shaped header, so a miner that speaks stratum v1
-  mines WORK through a stratum bridge (§8) with no firmware change. Checked against ESP-Miner
+  mines WORK, or any deployed token, through a stratum bridge (§8) with no firmware change. Checked against ESP-Miner
   (Bitaxe): it accepts arbitrary coinbase bytes and an arbitrary prevhash, and rolls the BIP320 version bits.
 - **Solutions can't be stolen.** The payout script is hashed into the work. Copying a claim from the
   mempool only pays the original miner.
@@ -39,6 +47,19 @@ Design goals:
 | Max supply | → 42,000,000 WORK | Sum of the halving series; the reward stops when it rounds to 0 |
 
 At one claim every 10 blocks (about 144 a day), each halving period lasts about 4 years, as in Bitcoin.
+
+The multi-token rules (§9–§13) add these launch values:
+
+| Name | Value | Meaning |
+|---|---|---|
+| Deploy cost | 1,000 / 500 / 100 / 50 / 10 WORK | WORK locked by a DEPLOY, by ticker length 1 / 2 / 3 / 4 / 5–12 (§10); it seeds the token's pool |
+| Supply bound | `max_supply + max(1, max_supply / 10) ≤ 2^64 − 1` | `max_supply = per_claim × max_claims`; the mint-out pool floor must fit in 64 bits too (§10) |
+| Token anchor | `max(LAUNCH_HEIGHT, deploy_height) ≤ anchor` | A token claim cannot use an anchor from before its DEPLOY confirmed (§11.3) |
+| `MAX_PER_BLOCK` per token | 20 | Counted separately for each token, and separately from WORK (§11.3) |
+| Mint-out pool floor | `max(1, minted / 10)` | Tokens minted into the pool when the protocol opens it at mint-out (§11.4) |
+| `locked_lp` | `isqrt(pool_work × pool_token)` at mint-out | LP shares held by the protocol, so the opening liquidity is permanent (§11.4) |
+| Swap fee | 1% | Stays in the pool (§13.1) |
+| `POOL_ADD` before mint-out | rejected | Nobody can add to, or take, a token's locked WORK before its pool opens at mint-out (§13.2) |
 
 ## 3. The work
 
@@ -78,7 +99,7 @@ A solution is valid work when `SHA256d(header)`, read as a little-endian 256-bit
 
 ## 4. Claiming a solution
 
-A claim is a Dogecoin transaction whose WORK message (§6) has a CLAIM section:
+A claim is a Dogecoin transaction whose DogePoW message (§6) has a CLAIM section:
 
 ```
 0x01 | out (1 byte) | version (4 LE) | anchor_height (4 LE) | time (4 LE)
@@ -133,13 +154,15 @@ The targets are 256-bit integers. `DIFF1 = 0xFFFF × 2²⁰⁸`, Bitcoin's diffi
 Every anchor is at or after the end of the epoch whose count sets its target, so the target is always
 known before anyone mines on that anchor.
 
-## 6. The WORK message
+## 6. The DogePoW message (WORK rules)
 
-A transaction carries at most one WORK message: the first output whose script is
+A transaction carries at most one DogePoW message: the first output whose script is
 `OP_RETURN <one push>`, where the push starts with `"DPW" | 0x01`. Dogecoin relays at most 80 bytes of
 OP_RETURN data.
 
-The rest of the push is a list of sections:
+The rest of the push is a list of sections. This section defines the three WORK sections; the
+multi-token sections `0x04`–`0x09` are in §9.1, and the full allocation across WORK, deployed tokens
+and LP shares is in §9.3.
 
 | Section | Layout |
 |---|---|
@@ -163,7 +186,7 @@ field, a second CLAIM or POINTER, or any output index that doesn't exist. All of
 to the first output that is not OP_RETURN. This differs from Runes and Bones, where a malformed message
 burns everything.
 
-A transaction with no WORK message moves its inputs' WORK to the first output that is not OP_RETURN.
+A transaction with no DogePoW message moves its inputs' WORK to the first output that is not OP_RETURN.
 
 ## 7. Worked example
 
@@ -186,7 +209,8 @@ claim output 6a1e44505701010100000020c83863007a2a246b000000010000000058080000   
 ## 8. Mining through a stratum bridge
 
 A bridge is a small stratum v1 server. A miner points at it like any pool, with its Dogecoin address as
-the username.
+the username. To mine a deployed token instead of WORK, the username is the address followed by the
+token's ticker, `address.TICKER` (optionally followed by `.workername`).
 
 - **`mining.subscribe`:** returns a unique 4-byte `extranonce1`, and `extranonce2_size = 4`.
 - **`mining.configure`:** grants version rolling with mask `1fffe000`.
@@ -207,9 +231,15 @@ the username.
   - With `--broadcast` a bridge can instead claim straight away and pay from its own coins.
   - Nobody but the miner can take the reward: output 1 is fixed by the work.
 - **The public pool:** `stratum+tcp://pool.dpaymarket.xyz:3334` (also `pool.doginals.store:3334`)
-  runs this bridge without `--broadcast` and takes no fee. Its solutions are claimed from each miner's own
-  wallet on DPAYMARKET (`doginals.store/dogepow`), which pays the network fee from that wallet. See
-  `pool/` for how it is hosted.
+  runs this bridge without `--broadcast`. It mines WORK and every deployed token, and offers two modes:
+  - **Solo** (password `x`): no pool fee. Its solutions are claimed from each miner's own wallet on
+    DPAYMARKET (`dpaymarket.xyz/dogepow`, also `doginals.store/dogepow`), which pays the network fee from
+    that wallet.
+  - **Pay-Per-Share (PPS)** (password `pps`): each accepted share earns its exact expected value of the
+    token being mined, less a 2% pool fee. It covers WORK and deployed tokens whose `claim_work` is 0.
+    The pool claims its own PPS solutions, and miners withdraw their balance from DPAYMARKET. Withdrawals
+    are two-party transactions that the miner signs and funds, so the pool operator never has to pay.
+  See `pool/` for how it is hosted.
 
 Some scale numbers at the starting difficulty:
 
@@ -219,7 +249,8 @@ Some scale numbers at the starting difficulty:
 
 ## 9. Multi-token DogePoW: overview
 
-From the launch block (6,505,000 on mainnet) DogePoW also supports tokens other than WORK. Every rule in
+From the launch block (6,505,000 on mainnet) DogePoW is multi-token: besides WORK, anyone can deploy
+tokens, mine them, and trade them in automatic WORK/TOKEN pools. Every rule in
 §1–§8 for WORK (token id 0) is unchanged: the wire format of CLAIM, EDICT and POINTER, the WORK merkle root,
 rewards, difficulty and allocation. A message that uses only sections `0x01`–`0x03` is processed exactly as
 before, including the malformed-message rule.
@@ -304,7 +335,9 @@ All fit Dogecoin's 80-byte OP_RETURN relay limit.
 | halving_claims | 0 means the reward never halves; otherwise it halves every this many valid claims |
 | claim_work | WORK base units taken from the inputs by each valid claim of this token and added to its pool; 0 for pure proof of work |
 
-`max_supply = per_claim × max_claims` plus the mint-out pool floor `max(1, max_supply / 10)` must be at most 2^64−1.
+Let `max_supply = per_claim × max_claims`. Then `max_supply` plus the mint-out pool floor
+`max(1, max_supply / 10)` (§11.4) must be at most 2^64−1, so the token's total supply always fits in
+64 bits.
 
 **Deploy cost by ticker length**, in WORK, taken from the transaction's unallocated WORK and locked into
 the new token's `pool_work` reserve:
@@ -318,8 +351,8 @@ the new token's `pool_work` reserve:
 | 5–12 | 10 WORK |
 
 The deploy is rejected, and nothing is taken, when the ticker has a character outside `A`–`Z` and `0`–`9`,
-is `WORK`, is already deployed, divisibility is above 8, `per_claim` or `max_claims` is 0, the max supply
-is above 2^64−1, `start_difficulty` is 0 or so high that the starting target rounds to 0, or the
+is `WORK`, is already deployed, divisibility is above 8, `per_claim` or `max_claims` is 0,
+`max_supply + max(1, max_supply / 10)` is above 2^64−1, `start_difficulty` is 0 or so high that the starting target rounds to 0, or the
 unallocated WORK is below the cost.
 
 A successful deploy assigns the next **token id**, a number starting at 1 (0 is WORK), in block and
@@ -418,11 +451,20 @@ reserve, and `amount_out` is credited to `output`.
 
 ### 13.2 POOL_ADD (`0x08`)
 
-Rejected when the token does not exist, the unallocated WORK or token is below `work_in` or `token_in`, or the pool has not auto-opened at mint-out yet (`pool opens at mint-out`, protecting the locked deploy WORK and `claim_work`).
+Rejected when the token does not exist, or the unallocated WORK or token is below `work_in` or
+`token_in`. It is also rejected (`pool opens at mint-out`) while the pool is not open and either the
+token is not mined out yet (`claims < max_claims`) or `lp_total = 0` and `pool_work > 0`. So nobody can
+add liquidity before mint-out, and the locked deploy WORK and `claim_work` cannot be taken by an early
+liquidity provider. A pool that the protocol could not open at mint-out (its `locked_lp` would be 0,
+§11.4) stays closed to `POOL_ADD` as well.
 
-- **Pool not open and `lp_total = 0`** (never opened, or every share burned): the pool opens with
-  `work_in` and `token_in`, on top of any dust left in the reserves. `lp = isqrt(work_in × token_in)`.
-- **Otherwise** (open, or closed with shares and reserves left):
+Otherwise, for a pool that has opened at mint-out:
+
+- **Pool not open, and it is not the case above:** for example every LP share was burned, or a reserve
+  was emptied. The pool reopens with `work_in` and `token_in`, on top of any dust left in the reserves.
+  `lp = isqrt(work_in × token_in)`.
+- **Pool not open, with `lp_total > 0` and both reserves above 0** (closed by a removal that emptied one
+  reserve while shares remain), or **pool open**:
 
 ```
 lp        = min(work_in × lp_total / pool_work, token_in × lp_total / pool_token)
@@ -474,8 +516,9 @@ events of §6. `vectors/multitoken.json` holds a synthetic regtest chain and the
 
 ## 16. Safety notes for wallets and markets
 
-- WORK sits on ordinary coins. A wallet that does not know WORK may spend such a coin as plain DOGE and
-  move the WORK by accident. Markets should guard these coins the way DPAYMARKET guards Bones and Dunes.
+- WORK, deployed tokens and LP shares all sit on ordinary coins. A wallet that does not know DogePoW may
+  spend such a coin as plain DOGE and move the WORK, tokens or LP shares on it by accident. Markets
+  should guard these coins the way DPAYMARKET guards Bones and Dunes.
 - Indexers must reach exactly the same answers. Releases should ship test vectors (§7) and replay checks.
 - Reorgs: an indexer re-evaluates claims whenever the anchor or the claim block changes. It must keep
   the hash and time of the last `ANCHOR_WINDOW` blocks to check anchors.
@@ -483,8 +526,10 @@ events of §6. `vectors/multitoken.json` holds a synthetic regtest chain and the
 ## 17. Open questions
 
 1. The final protocol name and the base token's ticker (WORK is kept for launch).
-2. Supply schedule: `REWARD_0`, `HALVING`, decimals.
+2. ~~Supply schedule~~: decided, `REWARD_0` = 100 WORK, `HALVING` = 210,000 claims, 8 decimals
+   (42,000,000 WORK max supply).
 3. ~~`LAUNCH_HEIGHT`~~: decided, mainnet block 6,505,000; tested on regtest instead of testnet.
 4. ~~`BLOCKS_PER_CLAIM`~~: decided 2026-12-18, one claim every 10 blocks (halvings about every 4 years).
-5. ~~Who pays claim fees~~: decided, each miner claims from their own wallet and pays the network fee;
-   the public pool takes no fee.
+5. ~~Who pays claim fees~~: decided, in Solo mode each miner claims from their own wallet and pays the
+   network fee; Solo takes no pool fee. Pay-Per-Share (§8) takes a 2% pool fee, and PPS withdrawals are
+   funded by the miner.

@@ -1,11 +1,13 @@
 # Hosting the public DogePoW pool
 
-The public pool is `stratum+tcp://pool.doginals.store:3334` (also `pool.thedoginalsexplorer.com:3334`).
+The public pool is `stratum+tcp://pool.dpaymarket.xyz:3334` (also `pool.doginals.store:3334`). It mines
+WORK and every deployed DogePoW token (stratum username `address.TICKER`), in Solo mode (password `x`)
+or Pay-Per-Share (password `pps`, 2% pool fee).
 It is the bridge from `../bridge/bridge.py`, running on the same machine as the Dogecoin node, behind a
 small relay server so the node's home IP is never published.
 
 ```
-miner ──► pool.doginals.store:3334 ──► relay VPS ══ SSH reverse tunnel ══► node PC 127.0.0.1:3334 ──► bridge ──► dogecoind
+miner ──► pool.dpaymarket.xyz:3334 ──► relay VPS ══ SSH reverse tunnel ══► node PC 127.0.0.1:3334 ──► bridge ──► dogecoind
           (DNS only, no proxy)         (port 3334)   (opened by the node PC)
 ```
 
@@ -15,7 +17,7 @@ miner ──► pool.doginals.store:3334 ──► relay VPS ══ SSH reverse 
   (Cloudflare Spectrum's arbitrary-TCP mode is an Enterprise feature). The DNS records are therefore
   **DNS only** (grey cloud) and point at the relay, not at the node.
 - **The pool spends nothing.** It records every solution in `solutions.jsonl`, and each miner claims
-  their own from their wallet on DPAYMARKET (`doginals.store/dogepow`) within about 7 days (10,080
+  their own from their wallet on DPAYMARKET (`dpaymarket.xyz/dogepow`) within about 7 days (10,080
   blocks), paying the network fee themselves. The node's wallet is not used. Before the launch block
   it hands out no work.
 
@@ -76,6 +78,7 @@ An `A` record for each pool name, pointing at the relay, **DNS only**:
 
 | Name | Type | Content | Proxy |
 | --- | --- | --- | --- |
+| `pool.dpaymarket.xyz` | A | relay IP | DNS only |
 | `pool.doginals.store` | A | relay IP | DNS only |
 | `pool.thedoginalsexplorer.com` | A | relay IP | DNS only |
 
@@ -104,7 +107,7 @@ An `A` record for each pool name, pointing at the relay, **DNS only**:
    `solutions.jsonl`).
 
 3. **Let the market read the solutions.** In the market's `.env`:
-   `DOGEPOW_POOL_URL=stratum+tcp://pool.doginals.store:3334` (shown on `/dogepow`) and
+   `DOGEPOW_POOL_URL=stratum+tcp://pool.dpaymarket.xyz:3334` (shown on `/dogepow`) and
    `DOGEPOW_SOLUTIONS=<path to solutions.jsonl>`. The market offers each miner the solutions found for
    their wallet's address, checks each one again against the chain and the index, and builds the claim
    for their wallet to sign and pay (about 0.003 DOGE fee, plus 0.01 DOGE that stays theirs on the
@@ -125,5 +128,5 @@ ssh -i $HOME\.ssh\dogepow_tunnel -N -o ExitOnForwardFailure=yes -R 0.0.0.0:3334:
 ```
 
 A `mining.subscribe` then `mining.authorize` with a Dogecoin address to `pool.doginals.store:3334`
-should answer with an extranonce and `true`. Also check the limits hold: `ssh … pooltunnel@relay id`
+(or `pool.dpaymarket.xyz:3334`) should answer with an extranonce and `true`. Also check the limits hold: `ssh … pooltunnel@relay id`
 must print "This account is currently not available", and `-R 0.0.0.0:4444:…` must fail.

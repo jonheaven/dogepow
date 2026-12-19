@@ -1,24 +1,32 @@
-# DogePoW (WORK)
+# DogePoW: multi-token proof of work on Dogecoin
 
-WORK is a token on Dogecoin mined with SHA-256 proof of work, so a Bitaxe or any Bitcoin ASIC can
-mine it. The rules are in [SPEC.md](SPEC.md) (draft 0.1).
+DogePoW is a multi-token proof-of-work protocol on Dogecoin. Its base token, **WORK**, is mined with
+SHA-256d proof of work, so a Bitaxe, any Bitcoin ASIC, a GPU, a CPU, or a phone or computer in the
+browser can mine it. From the same launch block, anyone can lock WORK to **deploy** another token,
+which is then mined with its own SHA-256d proof of work. When a deployed token is mined out, the
+protocol opens a **WORK/TOKEN liquidity pool** for it by itself, where anyone can swap or add and
+remove liquidity. There is no premine and no team allocation. The rules are in [SPEC.md](SPEC.md)
+(draft 0.1): §1–§8 for WORK, §9–§15 for deployed tokens, pools and swaps.
 
-**Mainnet launch: block 6,505,000.** Work must be anchored to that block or a later one; nothing
-found before it can be claimed.
+**Mainnet launch: block 6,505,000.** WORK, deployed tokens and the automatic pools all start at that
+block. Work must be anchored to that block or a later one; nothing found before it can be claimed.
+The web app is [dpaymarket.xyz/dogepow](https://dpaymarket.xyz/dogepow) (also
+[doginals.store/dogepow](https://doginals.store/dogepow)).
 
 | Folder | What it is |
 | --- | --- |
-| `reference/` | Python reference: header and claim encoding (`dogepow.py`), the worked example (`example.py`), and the reference indexer (`indexer.py`) |
-| `bridge/` | Stratum v1 bridge (a pool front end) for Bitaxe and other miners (`bridge.py`), a CPU test miner, and a claim checker |
-| `regtest/` | End-to-end test on a private regtest chain (`e2e.py`) and the fixture export for the Rust indexer's tests |
+| `reference/` | Python reference: header and claim encoding (`dogepow.py`), the worked example (`example.py`), the reference indexer (`indexer.py`), and the multi-token, pool and swap rules (`multi.py`) |
+| `bridge/` | Stratum v1 bridge (a pool front end) for Bitaxe and other miners (`bridge.py`) with Solo and Pay-Per-Share (`pps.py`) for WORK and deployed tokens, a CPU test miner, and a claim checker |
+| `regtest/` | End-to-end test on a private regtest chain (`e2e.py`), the multi-token tests (`multitoken.py`), and the fixture export for the Rust indexer's tests |
+| `vectors/` | `multitoken.json`: a synthetic regtest chain and the reference result for deploys, token claims, swaps and pools |
 | `pool/` | How the public pool (`pool.dpaymarket.xyz:3334`) is hosted: relay VPS, SSH tunnel, Windows installer |
 
 The Rust indexer is in [thedoginalsexplorer/indexers](https://github.com/thedoginalsexplorer/indexers)
 (`crates/indexer/src/dogepow`), checked event for event against `reference/indexer.py`.
 [The Doginals Explorer](https://thedoginalsexplorer.com/dogepow) runs it: the `/dogepow` page, the
 `/v1/dogepow` API (for example `/v1/dogepow/target/<anchor height>`), a WORK tab on address pages, and
-WORK outputs left out of spendable UTXOs. The [DPAYMARKET](https://doginals.store/dogepow) wallet shows
-WORK and never spends a coin carrying it as plain DOGE.
+DogePoW outputs left out of spendable UTXOs. The [DPAYMARKET](https://dpaymarket.xyz/dogepow) wallet
+shows WORK, deployed tokens and LP shares, and never spends a coin carrying them as plain DOGE.
 
 ## How it works, in short
 
@@ -30,13 +38,39 @@ WORK and never spends a coin carrying it as plain DOGE.
   address. A valid claim mints 100 WORK there; the reward halves every 210,000 claims.
 - **Claim from your own wallet, within about 7 days.** A claim must confirm within 10,080 blocks of its
   anchor, and the miner's own wallet pays its network fee. On the public pool, solutions are claimed
-  on [DPAYMARKET](https://doginals.store/dogepow) from the wallet whose address mined them. A claim's
+  on [DPAYMARKET](https://dpaymarket.xyz/dogepow) from the wallet whose address mined them. A claim's
   work must meet the harder of its anchor's difficulty and the difficulty when it is claimed.
 - **Difficulty** starts at 1,000,000 and retargets every 720 blocks (about 12 hours) toward one claim
   every 10 blocks, about one every 10 minutes like Bitcoin (at most 4× per step), so the reward halves
   about every 4 years. At most 20 claims count per block.
 - **WORK lives on outputs.** A transfer message moves amounts between outputs; a spend without one
   moves it all to the first non-OP_RETURN output.
+
+## Multi-token: deploys, token mining, pools and swaps
+
+These rules are live from the same launch block, 6,505,000 ([SPEC.md](SPEC.md) §9–§15).
+
+- **Deploy.** Anyone can deploy a token with a `DEPLOY` message (`0x04`). It locks WORK, by ticker
+  length: 1,000 WORK for 1 character, 500 for 2, 100 for 3, 50 for 4, and 10 for 5–12. The locked WORK
+  seeds the token's pool. The deployer sets the ticker (1–12 of `A`–`Z`, `0`–`9`; `WORK` is reserved),
+  divisibility (0–8), reward per claim, maximum number of claims, starting difficulty, halving interval,
+  and an optional `claim_work` (WORK each claim adds to the pool). The supply plus the 10% mint-out pool
+  floor must fit in 64 bits: `max_supply + max(1, max_supply / 10) ≤ 2^64 − 1`.
+- **Mine a deployed token.** Each token has its own difficulty, reward schedule and claim count, and
+  its own commitment: the merkle root hashes `"dogepow-token" | token_id` in front of the WORK
+  preimage, so a solution for one token never counts for another. A token claim (`TOKEN_CLAIM`, `0x05`)
+  must use an anchor at or after both the launch block and the token's deploy block, so nobody can
+  pre-mine a token before its deploy confirms. At most 20 claims per block count for each token.
+- **Automatic pool at mint-out.** When a token's last claim lands, the protocol mints a floor of
+  `max(1, minted / 10)` tokens into the pool next to the locked WORK and opens the WORK/TOKEN pool. The
+  LP shares of that opening liquidity (`locked_lp`) belong to the protocol and can never be withdrawn.
+- **Swap** (`SWAP`, `0x07`): a constant-product swap between WORK and the token, in either direction,
+  with a 1% fee that stays in the pool.
+- **Liquidity** (`POOL_ADD` `0x08`, `POOL_REMOVE` `0x09`): adding liquidity is rejected until the pool
+  has opened at mint-out, which protects the locked WORK. After that, anyone can add liquidity for LP
+  shares or remove their own liquidity. LP shares live on outputs like tokens.
+- **Transfers.** `TOKEN_EDICT` (`0x06`) moves a deployed token; `POINTER` routes the remainder of every
+  token and LP share.
 
 ## For mining pools
 
@@ -46,6 +80,9 @@ Pools can run DogePoW alongside what they already do; the code here is MIT-licen
   carries the anchor as prevhash, a 26-byte coinb1 (`DPW` 01, network byte, script type,
   hash160), the extranonces and a 1-byte coinb2, with no merkle branches. Version rolling (BIP320)
   is allowed; ntime may be rolled within 2 hours of the anchor's time.
+- **Deployed tokens too.** For a deployed token, coinb1 is 43 bytes: the 17-byte prefix
+  `"dogepow-token" | token_id` followed by the 26-byte WORK coinb1. On the public pool, a miner picks
+  the token with the stratum username `address.TICKER`.
 - **Payout is in the work.** The hash160 in coinb1 is the address the claim pays. A pool that pays
   out by shares puts *its own* address there, claims every solution itself, and then splits the
   WORK to its miners with transfer messages (one transaction can pay many outputs). A pool that
@@ -90,7 +127,11 @@ The bridge turns the Dogecoin chain into stratum jobs. It needs a Dogecoin node 
    with an error instead of failing.
 
 3. **Point the Bitaxe at it** (AxeOS → Settings): stratum URL = the bridge's address, port 3334,
-   user = **your Dogecoin address** (`D…` or `A…`, optionally `.workername`), password `x`.
+   user = **your Dogecoin address** (`D…` or `A…`, optionally `.workername`), password `x`. To mine a
+   deployed token instead of WORK, use `address.TICKER` (optionally `address.TICKER.workername`). The
+   public pool is `stratum+tcp://pool.dpaymarket.xyz:3334`: password `x` is Solo (no pool fee, you claim
+   your own solutions on [DPAYMARKET](https://dpaymarket.xyz/dogepow)), and password `pps` is
+   Pay-Per-Share (2% pool fee, paid per accepted share in WORK or the deployed token).
 
 4. **Solutions** are written to `bridge\solutions.jsonl` with the exact claim outputs, and
    `bridge\verify_claims.py` checks them independently. The public pool stops there: each miner claims
@@ -122,7 +163,8 @@ the chain to a fixture, and the Rust indexer's tests replay it (in a checkout of
 $env:DOGEPOW_FIXTURE = "<dir>"; cargo test -p dogeord-indexer --lib dogepow -- --include-ignored
 ```
 
-`regtest/adversarial.py` builds hostile transactions by hand (wrong network byte, work stolen for
+`regtest/multitoken.py` tests deploys, token claims, swaps, liquidity and the mint-out pool against the
+reference indexer. `regtest/adversarial.py` builds hostile transactions by hand (wrong network byte, work stolen for
 another address, bad times and versions, stale and early anchors, every kind of malformed message,
 duplicate solutions, 21 claims in a block, a claim across a retarget) and checks each verdict;
 `fixtures/adversarial` is that chain as a fixture, so the Rust replay above can be run on it straight
